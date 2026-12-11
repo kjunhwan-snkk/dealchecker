@@ -185,7 +185,7 @@
   DC.loadData = function () {
     if (DC._dataPromise) return DC._dataPromise;
     loadGeoCache();
-    DC._dataPromise = fetch("data/meta.json")
+    DC._dataPromise = fetch("data/meta.json", { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (meta) {
         DC.meta = meta;
@@ -201,7 +201,7 @@
             };
           });
         });
-        return Promise.all(meta.years.map(function (y) {
+        return Promise.all((Array.isArray(meta.years) ? meta.years : Object.keys(meta.years)).map(function (y) {
           return fetch("data/deals_" + y + ".json").then(function (r) { return r.json(); });
         }));
       })
