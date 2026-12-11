@@ -588,6 +588,11 @@ function ppv(d, metric){
   if(!col || col <= 1) return null;
   return d.p / (col / PY);
 }
+function ppShow(d, metric){
+  var col = metric === "bldg" ? d.ba : d.la;
+  if(!col || col < 10) return null;   // 10㎡ 미만 필지는 평당가 표시 생략
+  return ppv(d, metric);
+}
 function haversine(a, b){
   var R = 6371000, rad = Math.PI/180;
   var dLat = (b[0]-a[0])*rad, dLng = (b[1]-a[1])*rad;
@@ -913,7 +918,7 @@ function renderSummary(){
   $("#recent").innerHTML = rs.length ? rs.map(function(d){
     return '<div class="row" data-key="'+esc(d.c+"/"+d.pn+"/"+d.d)+'"><div class="l"><div class="t">'+esc(d.sg)+' '+esc(d.dn)+' '+esc(d.j)+
       '</div><div class="s">'+esc(d.d)+' · '+esc(d.k)+' · '+esc(d.u||"–")+' · 대지 '+num(d.la)+'㎡'+
-      (ppv(d,S.metric)!=null?' · '+ppp(ppv(d,S.metric))+'/평':'')+'</div></div>'+
+      (ppShow(d,S.metric)!=null?' · '+ppp(ppShow(d,S.metric))+'/평':'')+'</div></div>'+
       '<div class="r"><div class="p num">'+won(d.p)+'</div><div class="v">'+esc(d.by||"–")+'</div></div></div>';
   }).join("") : '<div class="empty">조건에 해당하는 거래가 없습니다.</div>';
   $$("#recent .row").forEach(function(el){
@@ -956,7 +961,7 @@ function showSetup(kind, msg){
   }
 }
 function ensureMap(){
-  if(MAP.ready || MAP.loading) return;
+  if(MAP.ready || MAP.loading || MAP.failed) return;
   var key = clientId();
   if(!key){
     MAP.failed = "nokey";
@@ -1164,10 +1169,10 @@ function drawDealMarkers(rows){
 }
 function openDeal(mk, d, exact){
   var addr = addrOf(d);
-  var p = ppv(d, S.metric);
+  var p = ppShow(d, S.metric);
   var html = '<div class="iw"><div class="h">'+esc(d.sg)+" "+esc(d.dn)+" "+esc(d.j)+(d.san?" (산)":"")+'</div>'+
     '<div class="p">'+won(d.p)+'</div>'+
-    '<div class="m">'+(p!=null?(S.metric==="bldg"?"건물 ":"토지 ")+ppp(p)+"만원/평 · ":"")+'대지 '+num(d.la)+'㎡ · 연면적 '+num(d.ba)+'㎡</div>'+
+    '<div class="m">'+(p!=null?(S.metric==="bldg"?"건물 ":"토지 ")+ppp(p)+"만원/평 · ":"")+'대지 '+num(d.la)+'㎡'+(d.ba?' · 연면적 '+num(d.ba)+'㎡':'')+'</div>'+
     '<div class="m">'+esc(d.k)+' · '+esc(d.u||"–")+(d.yb?' · '+d.yb+'년':'')+' · '+esc(d.dt||"–")+'</div>'+
     '<div class="m">'+esc(d.d)+' · '+(!exact?'<span style="color:#8a6b12">동 중심 좌표(근사)</span>':'필지 정밀 좌표')+'</div>'+
     '<div class="b"><a class="pri" target="_blank" rel="noopener" href="https://map.naver.com/p/search/'+encodeURIComponent(addr)+'">네이버 지도</a>'+
@@ -1364,9 +1369,9 @@ function renderDetail(rows){
     var addr = addrOf(d);
     var ex = GEOCACHE[addr] && GEOCACHE[addr][0];
     return '<div class="row" data-i="'+i+'"><div class="l"><div class="t">'+esc(d.dn)+' '+esc(d.j)+' · '+esc(d.k)+'</div>'+
-      '<div class="s">'+esc(d.d)+' · '+esc(d.u||"–")+' · 대지 '+num(d.la)+'㎡ / 연면적 '+num(d.ba)+'㎡'+(d.yb?' · '+d.yb+'년':'')+
+      '<div class="s">'+esc(d.d)+' · '+esc(d.u||"–")+' · 대지 '+num(d.la)+'㎡'+(d.ba?' / 연면적 '+num(d.ba)+'㎡':'')+(d.yb?' · '+d.yb+'년':'')+
       (ex?'<span class="exact">필지 정밀</span>':'<span class="approx">동 중심</span>')+'</div></div>'+
-      '<div class="r"><div class="p num">'+won(d.p)+'</div><div class="v num">'+ppp(ppv(d,S.metric))+'/평</div></div></div>';
+      '<div class="r"><div class="p num">'+won(d.p)+'</div><div class="v num">'+ppp(ppShow(d,S.metric))+'/평</div></div></div>';
   }).join("") : '<div class="empty">조건에 해당하는 거래가 없습니다.<br/>지역·연월·금액대 필터를 넓혀 보세요.</div>';
   $$("#dRows .row").forEach(function(el){
     el.onclick = function(){
@@ -1521,7 +1526,7 @@ function paintDealcheck(){
   h += d.comps.length ? d.comps.map(function(x, i){
     return '<div class="row" data-i="'+i+'"><div class="l"><div class="t">'+esc(x.sg)+' '+esc(x.dn)+' '+esc(x.j)+'</div>'+
       '<div class="s">'+esc(x.d)+' · 대지 '+num(x.la)+'㎡ · '+esc(x.u||"–")+'</div></div>'+
-      '<div class="r"><div class="p num">'+won(x.p)+'</div><div class="v num">'+ppp(ppv(x,"land"))+'/평</div></div></div>';
+      '<div class="r"><div class="p num">'+won(x.p)+'</div><div class="v num">'+ppp(ppShow(x,"land"))+'/평</div></div></div>';
   }).join("") : '<div class="empty">유사사례가 없습니다.</div>';
   $("#dcResult").innerHTML = h;
   $$("#dcResult .row").forEach(function(el){
