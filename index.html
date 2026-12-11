@@ -168,19 +168,20 @@
     color:#1d2b45; border-radius:999px; padding:5px 10px; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.14);
   }
   .legend {
-    position:absolute; left:8px; bottom:8px; z-index:6; background:rgba(255,255,255,.95); border:1px solid var(--line);
-    border-radius:9px; padding:6px 8px; font-size:9.5px; color:#33405a; max-width:190px; line-height:1.4;
+    background:var(--chip); border:1px solid var(--line); border-radius:9px; padding:6px 9px; font-size:10px;
+    color:var(--mut); display:flex; align-items:center; gap:8px; flex-wrap:wrap; line-height:1.4;
   }
-  .legend .sw { display:flex; margin-top:3px; }
-  .legend .sw i { width:18px; height:7px; }
+  .legend .sw { display:flex; }
+  .legend .sw i { width:16px; height:7px; }
   .legend .sw i:first-child { border-radius:3px 0 0 3px; } .legend .sw i:last-child { border-radius:0 3px 3px 0; }
-  .legend .lb { display:flex; justify-content:space-between; gap:8px; margin-top:2px; opacity:.85; }
   .rstat {
-    position:absolute; right:8px; bottom:8px; z-index:6; background:rgba(10,29,68,.94); color:#fff;
-    border-radius:9px; padding:7px 10px; font-size:10.5px; line-height:1.45; max-width:210px; box-shadow:0 4px 14px rgba(0,0,0,.25);
+    background:rgba(10,29,68,.95); color:#fff; border-radius:9px; padding:7px 28px 7px 10px; font-size:10.5px; line-height:1.45;
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap; position:relative;
   }
   .rstat b { color:#ffd873; font-size:12.5px; }
-  .rstat .x { position:absolute; right:4px; top:2px; opacity:.6; cursor:pointer; font-size:11px; padding:2px 4px; }
+  .rstat .x { position:absolute; right:5px; top:50%; transform:translateY(-50%); opacity:.65; cursor:pointer; font-size:12px; padding:2px 5px; }
+  .mapbars { display:flex; flex-direction:column; gap:6px; margin-top:7px; }
+  .mapbars:empty { display:none; }
   .geostat { font-size:10px; color:var(--mut); margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .geostat b { color:var(--ink); }
   .linkbtn { font:inherit; font-size:10px; font-weight:800; color:var(--accent2); background:var(--chip); border:1px solid var(--line); border-radius:999px; padding:3px 9px; cursor:pointer; }
@@ -409,14 +410,16 @@
       <div class="mapwrap">
         <div id="nmap"></div>
         <div class="crumb" id="crumb"></div>
-        <div class="legend" id="legend" hidden></div>
-        <div class="rstat" id="rstat" hidden></div>
         <div class="mapfallback" id="mapFallback">
           <div class="in">
             <h4>네이버 지도를 불러오는 중…</h4>
             <p>지도가 보이지 않으면 오른쪽 위 <b>⚙</b> 버튼에서 네이버 지도 API Client ID를 넣어 주세요.</p>
           </div>
         </div>
+      </div>
+      <div class="mapbars">
+        <div class="rstat" id="rstat" hidden></div>
+        <div class="legend" id="legend" hidden></div>
       </div>
       <div class="geostat" id="geostat"></div>
       <p class="mapnote" id="mapNote">시·군·구 원을 누르면 법정동 단위로 확대되고, 법정동을 누르면 해당 거래가 실제 필지 위치에 핀으로 표시됩니다. 핀을 누르면 정보창과 네이버 지도 링크가 열립니다.</p>
@@ -506,7 +509,7 @@
       <input id="ncpKeyIn" placeholder="Client ID" autocomplete="off" spellcheck="false" />
       <button id="ncpKeySave">저장</button>
     </div>
-    <button class="del" id="ncpKeyDel">저장된 Client ID 삭제</button>
+    <button class="del" id="ncpKeyDel">입력한 Client ID 지우기 (기본값으로 복귀)</button>
   </div>
 </div>
 
@@ -528,7 +531,6 @@ var $ = function(s){ return document.querySelector(s); };
 var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
 var PY = 3.305785;
 var SIDO_FULL = {서울:"서울특별시", 경기:"경기도", 인천:"인천광역시"};
-var wonFmt = new Intl.NumberFormat("ko-KR");
 
 /* =========================================================
    1. 유틸
@@ -998,7 +1000,6 @@ function initMap(){
     minZoom: 6,
     maxZoom: 19,
     zoomControl: true,
-    zoomControlOptions: {position: naver.maps.Position.TOP_RIGHT},
     scaleControl: true,
     logoControl: true,
     mapDataControl: false
@@ -1008,7 +1009,7 @@ function initMap(){
   hideFallback();
   showSetup(null);
   MAP.iw = new naver.maps.InfoWindow({maxWidth: 300, backgroundColor: "#ffffff", borderColor: "#0a1d44", borderWidth: 1, anchorSize: new naver.maps.Size(10, 8)});
-  naver.maps.Event.addListener(MAP.map, "idle", function(){ if(S.tab === 2) drawMarkers(); });
+  naver.maps.Event.addListener(MAP.map, "click", function(){ if(MAP.iw) MAP.iw.close(); });
   drawMarkers();
   if(S.tab === 2) $("#mapNote").innerHTML = "지도를 움직이거나 확대·축소해 보세요. 원을 누르면 하위 지역으로 들어갑니다.";
 }
@@ -1025,13 +1026,13 @@ function setMapMode(mode){
     if(mode === "cadastral"){
       if(!MAP.cad) MAP.cad = new naver.maps.CadastralLayer();
       MAP.cad.setMap(MAP.map);
-      MAP.map.setMapTypeId(naver.maps.MapTypeId.NORMAL);
+      MAP.map.setMapTypeId("normal");
     } else {
       if(MAP.cad) MAP.cad.setMap(null);
       if(mode === "satellite"){
-        MAP.map.setMapTypeId(naver.maps.MapTypeId.SATELLITE);
+        MAP.map.setMapTypeId("satellite");
       } else {
-        MAP.map.setMapTypeId(naver.maps.MapTypeId.NORMAL);
+        MAP.map.setMapTypeId("normal");
       }
     }
   } catch(e){
@@ -1077,10 +1078,9 @@ function drawMarkers(){
   var lo = Math.min.apply(null, groups.map(function(g){ return g.ppp || 0; }).filter(function(v){ return v; }).concat([0]));
   var hi = Math.max.apply(null, groups.map(function(g){ return g.ppp || 0; }).concat([0]));
   $("#legend").hidden = false;
-  $("#legend").innerHTML = '<b style="font-size:10px">'+(S.sg !== "all" ? "법정동" : "시·군·구")+' 중위 평당가</b><div class="sw">'+
-    SEQ.map(function(c){ return '<i style="background:'+c+'"></i>'; }).join("")+
-    '</div><div class="lb"><span>'+ppp(lo)+'</span><span>'+ppp(hi)+'</span></div>'+
-    '<div style="opacity:.75;margin-top:2px">원 크기 = 거래 건수</div>';
+  $("#legend").innerHTML = '<b style="color:var(--ink)">'+(S.sg !== "all" ? "법정동" : "시·군·구")+' 중위 평당가</b>'+
+    '<span class="sw">'+SEQ.map(function(c){ return '<i style="background:'+c+'"></i>'; }).join("")+'</span>'+
+    '<span>'+ppp(lo)+' ~ '+ppp(hi)+'</span><span>· 원 크기 = 거래 건수</span>';
   groups.forEach(function(g){
     var pk = pick(g.ppp, th);
     var size = Math.round(30 + Math.sqrt(g.n/maxN) * 26);
@@ -1110,6 +1110,7 @@ function drawMarkers(){
     var pts = groups.map(function(g){ return [g.lat, g.lng]; });
     fitPoints(pts, 11);
   }
+  if(!S.radius){ var rs = $("#rstat"); if(rs) rs.hidden = true; }
   drawCrumb();
 }
 function drawDealMarkers(rows){
@@ -1251,8 +1252,8 @@ function drawRadius(){
   });
   MAP.markers.push(mk);
   st.hidden = false;
-  st.innerHTML = '<span class="x" id="rstX">×</span>반경 '+(S.radius>=1000?(S.radius/1000)+"km":S.radius+"m")+
-    '<br/><b>'+num(inside.length)+'건</b> · 중위 '+ppp(pppv)+'/평<br/><span style="opacity:.72">'+esc(S.focus.label||"")+'</span>';
+  st.innerHTML = '<span class="x" id="rstX">×</span><span>반경 '+(S.radius>=1000?(S.radius/1000)+"km":S.radius+"m")+' · <b>'+num(inside.length)+'건</b> · 중위 '+ppp(pppv)+'/평</span>'+
+    '<span style="opacity:.7;font-size:10px">'+esc(S.focus.label||"")+' 기준</span>';
   var x = $("#rstX");
   if(x) x.onclick = function(){ S.radius = 0; setRadiusUI(); drawRadius(); };
 }
@@ -1756,8 +1757,7 @@ function bind(){
   $("#ncpKeyDel").onclick = function(){
     try { localStorage.removeItem(LS_KEY); } catch(e){}
     location.reload();
-  };
-  document.addEventListener("visibilitychange", function(){
+  };  document.addEventListener("visibilitychange", function(){
     if(!document.hidden && S.tab === 2 && MAP.ready >= 0) drawMarkers();
   });
 }
