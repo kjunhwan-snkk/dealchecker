@@ -607,6 +607,7 @@ var S = {
 var D = { meta:null, sgg:[], sggBy:{}, dongBy:{}, bySgg:{}, deals:[], loaded:{}, loading:{}, years:[] };
 var CACHE = { key:"", rows:[] };
 var GEOCACHE = {};
+var GEOFAIL = {};
 var MAP = { map:null, ready:false, loading:false, failed:null, cad:null, mode:"normal",
             markers:[], circles:[], iw:null, geoQueue:[], geoBusy:false, geoPending:0, geoDone:0 };
 
@@ -1110,6 +1111,8 @@ function drawMarkers(){
   if(S.sg === "all"){
     var pts = groups.map(function(g){ return [g.lat, g.lng]; });
     fitPoints(pts, 11);
+  } else {
+    fitSgg(S.sg);
   }
   if(!S.radius){ var rs = $("#rstat"); if(rs) rs.hidden = true; }
   drawCrumb();
@@ -1262,7 +1265,7 @@ function setRadiusUI(){
   $$("#radiusSeg button").forEach(function(b){ b.classList.toggle("on", +b.dataset.r === S.radius); });
 }
 function enqueueGeo(d, mk, addr){
-  if(GEOCACHE[addr]) return;
+  if(GEOCACHE[addr] || GEOFAIL[addr]) return;
   if(MAP.geoQueue.some(function(q){ return q.addr === addr; })) return;
   MAP.geoQueue.push({d:d, mk:mk, addr:addr});
   MAP.geoPending++;
@@ -1283,11 +1286,10 @@ function pumpGeo(){
         job.mk.setIcon({content:'<div class="pin" style="background:#3c63a0"></div>', size:new naver.maps.Size(13,13), anchor:new naver.maps.Point(6.5,6.5)});
       } catch(e){}
     } else {
-      GEOCACHE[job.addr] = [0, 0];
-      saveLS();
+      GEOFAIL[job.addr] = 1;
     }
     updateGeoStat();
-    setTimeout(pumpGeo, 60);
+    setTimeout(pumpGeo, 180);
   });
 }
 function geocode(addr, cb){
