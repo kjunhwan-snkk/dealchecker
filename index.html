@@ -1155,7 +1155,7 @@ function drawDealMarkers(rows){
     });
     mk._d = d; mk._exact = exact;
     naver.maps.Event.addListener(mk, "click", function(){
-      openDeal(mk, d, exact);
+      openDeal(mk, d, mk._exact);
       S.focus = {lat:ll[0], lng:ll[1], label:d.dn+" "+d.j, deal:d};
       drawRadius();
     });
@@ -1176,7 +1176,7 @@ function openDeal(mk, d, exact){
   var p = ppShow(d, S.metric);
   var html = '<div class="iw"><div class="h">'+esc(d.sg)+" "+esc(d.dn)+" "+esc(d.j)+(d.san?" (산)":"")+'</div>'+
     '<div class="p">'+won(d.p)+'</div>'+
-    '<div class="m">'+(p!=null?(S.metric==="bldg"?"건물 ":"토지 ")+ppp(p)+"만원/평 · ":"")+'대지 '+num(d.la)+'㎡'+(d.ba?' · 연면적 '+num(d.ba)+'㎡':'')+'</div>'+
+    '<div class="m">'+(p!=null?(S.metric==="bldg"?"건물 ":"토지 ")+ppp(p)+"/평 · ":"")+'대지 '+num(d.la)+'㎡'+(d.ba?' · 연면적 '+num(d.ba)+'㎡':'')+'</div>'+
     '<div class="m">'+esc(d.k)+' · '+esc(d.u||"–")+(d.yb?' · '+d.yb+'년':'')+' · '+esc(d.dt||"–")+'</div>'+
     '<div class="m">'+esc(d.d)+' · '+(!exact?'<span style="color:#8a6b12">동 중심 좌표(근사)</span>':'필지 정밀 좌표')+'</div>'+
     '<div class="b"><a class="pri" target="_blank" rel="noopener" href="https://map.naver.com/p/search/'+encodeURIComponent(addr)+'">네이버 지도</a>'+
@@ -1291,7 +1291,7 @@ function enqueueGeo(d, mk, addr){
   if(!MAP.geoBusy) pumpGeo();
 }
 function pumpGeo(){
-  if(!MAP.geoQueue.length){ MAP.geoBusy = false; updateGeoStat(); return; }
+  if(!MAP.geoQueue.length){ MAP.geoBusy = false; updateGeoStat(); if(S.tab === 2 && MAP.ready) renderDetail(); return; }
   MAP.geoBusy = true;
   var job = MAP.geoQueue.shift();
   geocode(job.addr, function(lat, lng){
@@ -1302,6 +1302,7 @@ function pumpGeo(){
       saveLS();
       try {
         job.mk.setPosition(new naver.maps.LatLng(lat, lng));
+        job.mk._exact = true;
         job.mk.setIcon({content:'<div class="pin" style="background:#3c63a0"></div>', size:new naver.maps.Size(13,13), anchor:new naver.maps.Point(6.5,6.5)});
       } catch(e){}
     } else {
