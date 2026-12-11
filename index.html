@@ -1017,7 +1017,15 @@ function initMap(){
   hideFallback();
   showSetup(null);
   MAP.iw = new naver.maps.InfoWindow({maxWidth: 300, backgroundColor: "#ffffff", borderColor: "#0a1d44", borderWidth: 1, anchorSize: new naver.maps.Size(10, 8)});
-  naver.maps.Event.addListener(MAP.map, "click", function(){ if(MAP.iw) MAP.iw.close(); });
+  naver.maps.Event.addListener(MAP.map, "click", function(e){
+    if(MAP.iw) MAP.iw.close();
+    if(S.radius){
+      try {
+        S.focus = {lat:e.coord.lat(), lng:e.coord.lng(), label:"지도에서 선택한 지점", deal:null};
+        drawRadius();
+      } catch(_){}
+    }
+  });
   drawMarkers();
   if(S.tab === 2) $("#mapNote").innerHTML = "지도를 움직이거나 확대·축소해 보세요. 원을 누르면 하위 지역으로 들어갑니다.";
 }
@@ -1073,6 +1081,7 @@ function drawMarkers(){
   clearOverlays();
   if(S.dong !== "all"){
     drawDealMarkers(rows);
+    if(S.radius) drawRadius();
     return;
   }
   var level = S.sg === "all" ? "sgg" : "dong";
@@ -1123,7 +1132,7 @@ function drawMarkers(){
   } else {
     fitSgg(S.sg);
   }
-  if(!S.radius){ var rs = $("#rstat"); if(rs) rs.hidden = true; }
+  if(S.radius) drawRadius(); else { var rs = $("#rstat"); if(rs) rs.hidden = true; }
   drawCrumb();
 }
 function drawDealMarkers(rows){
@@ -1239,9 +1248,15 @@ function drawRadius(){
   MAP.circles.forEach(function(c){ c.setMap(null); });
   MAP.circles = [];
   var st = $("#rstat");
-  if(!MAP.ready || !S.radius || !S.focus){
+  if(!MAP.ready || !S.radius){
     st.hidden = true;
     return;
+  }
+  if(!S.focus){
+    try {
+      var mc = MAP.map.getCenter();
+      S.focus = {lat:mc.lat(), lng:mc.lng(), label:"지도 중심", deal:null};
+    } catch(e){ st.hidden = true; return; }
   }
   var rows = rowsNow();
   var center = [S.focus.lat, S.focus.lng];
@@ -1753,15 +1768,7 @@ function bind(){
     b.onclick = function(){
       S.radius = +b.dataset.r;
       setRadiusUI();
-      if(S.radius && !S.focus){
-        var rows = rowsNow();
-        if(rows.length){
-          var d = rows[0];
-          S.focus = {lat:d.lat, lng:d.lng, label:d.dn, deal:d};
-        }
-      }
       drawRadius();
-      if(S.radius && S.focus && MAP.ready) MAP.map.morph(new naver.maps.LatLng(S.focus.lat, S.focus.lng), Math.max(15, MAP.map.getZoom()));
     };
   });
   var rankSeg = $("#rankSeg");
