@@ -24,6 +24,7 @@
     }
   }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
   html, body { max-width:100%; overflow-x:hidden; }
   body {
     font-family:Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
@@ -162,7 +163,7 @@
   .mapwrap { position:relative; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:#e9eff8; }
   #nmap { width:100%; height:min(64vh,540px); background:#e9eff8; }
   @media (prefers-color-scheme:dark){ #nmap { background:#0b1424; } }
-  .crumb { position:absolute; left:8px; top:8px; z-index:6; display:flex; gap:4px; flex-wrap:wrap; max-width:76%; }
+  .crumb { position:absolute; right:8px; top:8px; z-index:6; display:flex; gap:4px; flex-wrap:wrap; max-width:76%; justify-content:flex-end; }
   .crumb button {
     font:inherit; font-size:10.5px; font-weight:800; border:1px solid rgba(10,29,68,.16); background:rgba(255,255,255,.96);
     color:#1d2b45; border-radius:999px; padding:5px 10px; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.14);
@@ -722,7 +723,7 @@ function rowsNow(extra){ return query(curFilter(extra)); }
 function prevRows(){
   if(S.y === "all") return null;
   var py = +S.y - 1;
-  if(D.years.indexOf(py) < 0) return null;
+  if(!D.loaded[py]) return null;
   return query(curFilter({y:String(py)}));
 }
 
@@ -874,12 +875,12 @@ function renderSummary(){
   var mom = null, yoy = null;
   if(S.y !== "all" && S.m !== "all"){
     var pm = S.m === "1" ? {y:String(+S.y-1), m:"12"} : {y:S.y, m:String(+S.m-1)};
-    if(D.years.indexOf(+pm.y) >= 0) mom = summarize(query(curFilter(pm)), S.metric);
+    if(D.loaded[+pm.y]) mom = summarize(query(curFilter(pm)), S.metric);
     var py = String(+S.y-1);
-    if(D.years.indexOf(+py) >= 0) yoy = summarize(query(curFilter({y:py})), S.metric);
+    if(D.loaded[+py]) yoy = summarize(query(curFilter({y:py})), S.metric);
   } else if(S.y !== "all"){
     var py2 = String(+S.y-1);
-    if(D.years.indexOf(+py2) >= 0) yoy = summarize(query(curFilter({y:py2})), S.metric);
+    if(D.loaded[+py2]) yoy = summarize(query(curFilter({y:py2})), S.metric);
   }
   var top = s.top;
   var cards = [
@@ -1075,6 +1076,7 @@ function drawMarkers(){
   }
   var level = S.sg === "all" ? "sgg" : "dong";
   var groups = groupRows(rows, level, S.metric, null).filter(function(g){ return g.lat && g.lng; });
+  if(level === "sgg") groups = groups.filter(function(g){ return g.c !== "28720"; });   // 옹진군(서해 도서)은 지도 범위에서 제외
   if(!groups.length){
     $("#legend").hidden = true;
     return;
@@ -1090,13 +1092,14 @@ function drawMarkers(){
     '<span>'+ppp(lo)+' ~ '+ppp(hi)+'</span><span>· 원 크기 = 거래 건수</span>';
   groups.forEach(function(g){
     var pk = pick(g.ppp, th);
-    var size = Math.round(30 + Math.sqrt(g.n/maxN) * 26);
+    var size = Math.round(24 + Math.sqrt(g.n/maxN) * 22);
     var label = S.sg !== "all" ? g.nm : g.nm;
+    var inner = '<b>'+num(g.n)+'</b>' + (size >= 38 ? '<i>'+ppp(g.ppp)+'</i>' : '') + '<span>'+esc(label)+'</span>';
     var mk = new naver.maps.Marker({
       position: new naver.maps.LatLng(g.lat, g.lng),
       map: MAP.map,
       zIndex: 20,
-      icon: bubbleIcon('<b>'+num(g.n)+'</b><i>'+ppp(g.ppp)+'</i><span>'+esc(label)+'</span>', size, pk.c, pk.t)
+      icon: bubbleIcon(inner, size, pk.c, pk.t)
     });
     mk._g = g;
     naver.maps.Event.addListener(mk, "click", function(){
