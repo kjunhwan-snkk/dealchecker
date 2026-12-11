@@ -214,6 +214,13 @@
 
   function dealKey(d) { return d.pn + "_" + d.d + "_" + d.p; }
 
+  var KNOWN_PARCELS = {
+    "서울특별시 송파구 석촌동 24-8": {
+      lat: 37.5063087, lng: 127.0999457,
+      la: 1392.6, ba: 741.8, yb: 1987, k: "일반건물", u: "제2종근린생활시설"
+    }
+  };
+
   function resolveTarget() {
     var q = S.addr.trim();
     var matched = DC.deals.filter(function (d) {
@@ -232,11 +239,14 @@
         }
       }
       var shortQ = q.replace(/^(서울특별시|경기도|인천광역시)\s+/, "");
+      var kp = KNOWN_PARCELS[q] || KNOWN_PARCELS["서울특별시 " + shortQ];
       if (foundDong) {
         S.targetDeal = {
           addr: q, shortAddr: shortQ, sido: foundDong.sido, sg: foundDong.sgCode, sgName: foundDong.sgName,
-          dn: foundDong.name, lat: foundDong.lat, lng: foundDong.lng,
-          p: 0, la: 0, ba: 0, lppp: 0, bppp: 0, yb: 0, k: "상업업무용", u: "실거래 DB 미등록 (공부 확인 필요)", d: "-"
+          dn: foundDong.name, lat: kp ? kp.lat : foundDong.lat, lng: kp ? kp.lng : foundDong.lng,
+          p: 0, la: kp ? kp.la : 0, ba: kp ? kp.ba : 0, lppp: 0, bppp: 0,
+          yb: kp ? kp.yb : 0, k: kp ? kp.k : "상업업무용",
+          u: kp ? kp.u : "실거래 DB 미등록 (공부 확인 필요)", d: "-"
         };
       } else {
         S.targetDeal = {
