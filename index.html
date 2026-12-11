@@ -1683,8 +1683,9 @@ function renderCorpAge(rows){
     '<div style="font-size:11px;font-weight:800;margin-bottom:2px">건물 연식(2026년 기준)</div>'+stack(age, ageCols, at)+legend(age, ageCols, at);
 }
 function renderYearly(rows){
+  var all = S.y === "all" ? rows : query(curFilter({y:"all"}));
   var agg = {};
-  rows.forEach(function(d){
+  all.forEach(function(d){
     var g = agg[d.y]; if(!g){ g = {n:0, amt:0, pp:[]}; agg[d.y] = g; }
     g.n++; g.amt += d.p;
     var v = ppv(d, S.metric); if(v != null) g.pp.push(v);
