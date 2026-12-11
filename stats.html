@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>시장분석 · 딜체커 | 신한투자증권 김준환</title>
+<link rel="stylesheet" href="styles.css" />
+<style>
+  .st-wrap { max-width: 1080px; margin: 0 auto; padding: 18px 16px 60px; }
+  .st-top-controls {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 14px;
+  }
+  .st-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .st-pill {
+    height: 32px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--paper); color: var(--fc-label);
+    font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .st-pill.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
+
+  .st-hero {
+    background: linear-gradient(135deg, #091c30 0%, #173a5e 100%);
+    color: #fff; border-radius: 16px; padding: 22px 24px; box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+  .st-hero-top {
+    display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  .st-hero h1 { font-size: 22px; font-weight: 800; margin-top: 4px; }
+  .st-sg-sel {
+    height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.12); color: #fff; font-size: 13px; font-weight: 700;
+  }
+  .st-sg-sel option { color: var(--ink); background: #fff; }
+  .st-kpis {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px;
+  }
+  @media (max-width: 760px) { .st-kpis { grid-template-columns: repeat(2, 1fr); } }
+  .st-kpi {
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 12px; padding: 14px;
+  }
+  .st-kpi span { display: block; font-size: 11.5px; color: #b8cbe0; font-weight: 600; }
+  .st-kpi strong { display: block; font-size: 21px; font-weight: 800; margin-top: 4px; }
+  .st-kpi small { display: block; font-size: 11.5px; color: #d5e3f2; margin-top: 4px; }
+
+  .st-grid-2 { display: grid; grid-template-columns: 1fr 1.2fr; gap: 14px; margin-bottom: 16px; }
+  .st-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+  .st-grid-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 820px) {
+    .st-grid-2, .st-grid-3, .st-grid-eq { grid-template-columns: 1fr; }
+  }
+
+  .st-card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px; box-shadow: var(--shadow-sm);
+  }
+  .st-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;
+  }
+  .st-card-kicker { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .st-card h2, .st-card h3 { font-size: 16px; font-weight: 800; color: var(--brand-navy); }
+
+  .st-sum-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .st-sum-list li { padding-bottom: 10px; border-bottom: 1px solid #eef2f6; }
+  .st-sum-list li:last-child { border-bottom: none; padding-bottom: 0; }
+  .st-sum-list strong { display: block; font-size: 13px; color: var(--brand-navy); margin-bottom: 3px; }
+  .st-sum-list span { font-size: 12.5px; color: var(--fc-label); line-height: 1.5; }
+
+  .st-seg { display: inline-flex; background: var(--bg); padding: 3px; border-radius: 8px; gap: 2px; }
+  .st-seg button {
+    height: 26px; padding: 0 10px; border-radius: 6px; border: none; background: transparent;
+    font-size: 11.5px; font-weight: 700; color: var(--fc-label); cursor: pointer;
+  }
+  .st-seg button.on { background: var(--paper); color: var(--brand-navy); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  .st-chart {
+    display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-top: 22px;
+  }
+  .st-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+  .st-col-v { font-size: 10px; font-weight: 700; color: var(--fc-label); margin-bottom: 4px; white-space: nowrap; }
+  .st-col-bar { width: 100%; border-radius: 5px 5px 0 0; background: #9dbbd9; min-height: 4px; transition: height .2s; }
+  .st-col-bar.peak { background: var(--brand-blue); }
+  .st-col-l { font-size: 10.5px; color: var(--muted); margin-top: 5px; }
+
+  .st-rank-row {
+    display: grid; grid-template-columns: 28px 1fr 64px 96px 76px; align-items: center;
+    padding: 9px 10px; border-bottom: 1px solid #eef2f6; font-size: 12.5px; cursor: pointer;
+    border-radius: 8px;
+  }
+  .st-rank-row:hover { background: var(--bg); }
+  .st-rank-row.head { font-size: 11px; color: var(--muted); font-weight: 700; cursor: default; background: transparent; }
+  .st-rank-row.active { background: var(--brand-blue-soft); font-weight: 700; }
+  .st-up { color: var(--up); font-weight: 700; }
+  .st-dn { color: var(--dn); font-weight: 700; }
+</style>
+</head>
+<body>
+<nav id="dc-nav"></nav>
+
+<main class="st-wrap">
+  <div class="st-top-controls">
+    <div class="st-pills" id="period-pills">
+      <button type="button" class="st-pill on" data-y="1">최근 1년</button>
+      <button type="button" class="st-pill" data-y="2">최근 2년</button>
+      <button type="button" class="st-pill" data-y="3">최근 3년</button>
+      <button type="button" class="st-pill" data-y="5">최근 5년</button>
+    </div>
+    <div class="st-pills" id="sido-pills">
+      <button type="button" class="st-pill" data-sido="수도권">수도권</button>
+      <button type="button" class="st-pill on" data-sido="서울">서울</button>
+      <button type="button" class="st-pill" data-sido="경기">경기</button>
+      <button type="button" class="st-pill" data-sido="인천">인천</button>
+    </div>
+  </div>
+
+  <section class="st-hero">
+    <div class="st-hero-top">
+      <div>
+        <span style="font-size:12px;color:#b8cbe0;font-weight:600" id="st-period-lbl">-</span>
+        <h1 id="st-hero-title">서울 상업용 부동산 (10억+)</h1>
+      </div>
+      <select id="st-sg-sel" class="st-sg-sel" aria-label="시군구 선택">
+        <option value="all">시군구 전체</option>
+      </select>
+    </div>
+    <div class="st-kpis" id="st-kpis"></div>
+  </section>
+
+  <section class="st-grid-2">
+    <div class="st-card">
+      <div class="st-card-head">
+        <div><div class="st-card-kicker">거래량·가격·지역 확산으로 읽는 흐름</div><h2>시장 핵심 요약</h2></div>
+      </div>
+      <ul class="st-sum-list" id="st-summary"></ul>
+    </div>
+    <div class="st-card">
+      <div class="st-card-head">
+        <div><div class="st-card-kicker">시장 흐름</div><h2 id="st-chart-title">월별 거래량</h2></div>
+        <div class="st-seg" id="st-metric-seg">
+          <button type="button" class="on" data-m="cnt">거래량</button>
+          <button type="button" data-m="ppp">평당가</button>
+          <button type="button" data-m="sum">거래금액</button>
+        </div>
+      </div>
+      <div class="st-chart" id="st-chart"></div>
+    </div>
+  </section>
+
+  <section class="st-grid-3" id="st-comp-cards"></section>
+
+  <section class="st-grid-eq">
+    <div class="st-card">
+      <div class="st-card-head">
+        <div><div class="st-card-kicker">거래량순 · 중위 평당가</div><h3 id="st-sgg-rank-title">시군구 비교</h3></div>
+      </div>
+      <div class="st-rank-row head"><span>#</span><span>지역</span><span style="text-align:right">거래</span><span style="text-align:right">중위 평당가</span><span style="text-align:right">전년비</span></div>
+      <div id="st-sgg-rank" style="max-height:420px;overflow-y:auto"></div>
+    </div>
+    <div class="st-card">
+      <div class="st-card-head">
+        <div><div class="st-card-kicker">선택 지역 내 법정동 (클릭 시 실거래 지도 이동)</div><h3 id="st-dong-rank-title">법정동 비교</h3></div>
+      </div>
+      <div class="st-rank-row head"><span>#</span><span>법정동</span><span style="text-align:right">거래</span><span style="text-align:right">중위 평당가</span><span style="text-align:right">비중</span></div>
+      <div id="st-dong-rank" style="max-height:420px;overflow-y:auto"></div>
+    </div>
+  </section>
+</main>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  DC.renderNav("stats");
+
+  var S = { years: 1, sido: "서울", sg: "all", chartMetric: "cnt", rankSelectedSg: null };
+
+  function getCutoffs(years) {
+    var latest = DC.deals.length ? DC.deals[0].d : "2026-12-01";
+    var end = new Date(latest + "T00:00:00");
+    var start = new Date(end); start.setFullYear(start.getFullYear() - years);
+    var prevStart = new Date(start); prevStart.setFullYear(prevStart.getFullYear() - years);
+    return {
+      curStart: start.toISOString().slice(0, 10),
+      curEnd: latest,
+      prevStart: prevStart.toISOString().slice(0, 10),
+      prevEnd: start.toISOString().slice(0, 10)
+    };
+  }
+
+  function populateSgDropdown() {
+    var sel = DC.$("#st-sg-sel");
+    var list = DC.meta.sgg.filter(function (g) { return S.sido === "수도권" || g[2] === S.sido; });
+    sel.innerHTML = '<option value="all">' + S.sido + ' 내 시군구 전체</option>' +
+      list.map(function (g) { return '<option value="' + g[0] + '">' + g[1] + '</option>'; }).join("");
+    sel.value = S.sg;
+  }
+
+  function render() {
+    var cut = getCutoffs(S.years);
+    DC.$("#st-period-lbl").textContent = cut.curStart + " ~ " + cut.curEnd + " (10억 원 이상)";
+    var sgObj = S.sg !== "all" ? DC.sggMap[S.sg] : null;
+    DC.$("#st-hero-title").textContent = (sgObj ? sgObj.name : S.sido) + " 상업용 부동산";
+
+    function matchRegion(d) {
+      if (S.sido !== "수도권" && d.sido !== S.sido) return false;
+      if (S.sg !== "all" && d.sg !== S.sg) return false;
+      return true;
+    }
+
+    var cur = DC.deals.filter(function (d) { return matchRegion(d) && d.d >= cut.curStart; });
+    var prev = DC.deals.filter(function (d) { return matchRegion(d) && d.d >= cut.prevStart && d.d < cut.prevEnd; });
+
+    var curSum = cur.reduce(function (s, d) { return s + d.p; }, 0);
+    var prevSum = prev.reduce(function (s, d) { return s + d.p; }, 0);
+    var curMed = DC.median(cur.map(function (d) { return d.lppp; }));
+    var prevMed = DC.median(prev.map(function (d) { return d.lppp; }));
+
+    function pctStr(c, p) {
+      if (!p) return "비교자료 부족";
+      var v = (c - p) / p * 100;
+      return (v >= 0 ? "▲ " : "▼ ") + Math.abs(v).toFixed(1) + "% · 전기 대비";
+    }
+
+    // Sub-region breakdown for diffusion & rank
+    var sggGroups = {};
+    cur.forEach(function (d) {
+      var g = sggGroups[d.sg] || { code: d.sg, name: d.sgName, cur: [], prev: [] };
+      g.cur.push(d); sggGroups[d.sg] = g;
+    });
+    prev.forEach(function (d) {
+      if (sggGroups[d.sg]) sggGroups[d.sg].prev.push(d);
+    });
+    var sggArr = Object.values(sggGroups).map(function (g) {
+      var cm = DC.median(g.cur.map(function (x) { return x.lppp; }));
+      var pm = DC.median(g.prev.map(function (x) { return x.lppp; }));
+      var chg = pm > 0 ? (cm - pm) / pm * 100 : null;
+      return { code: g.code, name: g.name, n: g.cur.length, med: cm, chg: chg };
+    }).sort(function (a, b) { return b.n - a.n; });
+
+    var upRegions = sggArr.filter(function (g) { return g.chg != null && g.chg > 0; }).length;
+    var upPct = sggArr.length ? (upRegions / sggArr.length * 100).toFixed(1) + "%" : "-";
+
+    DC.$("#st-kpis").innerHTML =
+      '<div class="st-kpi"><span>거래건수</span><strong class="num">' + DC.num(cur.length) + '건</strong><small>' + pctStr(cur.length, prev.length) + '</small></div>' +
+      '<div class="st-kpi"><span>총 거래금액</span><strong class="num">' + DC.fmtEokFull(curSum) + '</strong><small>' + pctStr(curSum, prevSum) + '</small></div>' +
+      '<div class="st-kpi"><span>중위 평당가</span><strong class="num">' + DC.fmtPpp(curMed) + '</strong><small>' + pctStr(curMed, prevMed) + '</small></div>' +
+      '<div class="st-kpi"><span>가격 상승 지역 비중</span><strong class="num">' + upPct + '</strong><small>' + upRegions + ' / ' + sggArr.length + '곳 상승</small></div>';
+
+    // Summary bullets
+    var minReg = sggArr.slice().filter(function (g) { return g.med > 0; }).sort(function (a, b) { return a.med - b.med; })[0];
+    var maxReg = sggArr.slice().filter(function (g) { return g.med > 0; }).sort(function (a, b) { return b.med - a.med; })[0];
+    DC.$("#st-summary").innerHTML =
+      '<li><strong>시장 국면</strong><span>선택 기간 전체 거래는 <b>' + DC.num(cur.length) + '건</b>(' + DC.fmtEokFull(curSum) + ')입니다. 거래량은 직전 동일 기간 대비 ' + pctStr(cur.length, prev.length) + ', 중위 평당가는 ' + pctStr(curMed, prevMed) + ' 흐름입니다.</span></li>' +
+      '<li><strong>가격 확산도</strong><span>하위 지역 ' + sggArr.length + '곳 중 <b>' + upRegions + '곳(' + upPct + ')</b>에서 중위 평당가가 상승했습니다.</span></li>' +
+      '<li><strong>지역 가격 분포</strong><span>' + (minReg && maxReg ? '하위 지역 중위 평당가는 최저 <b>' + minReg.name + '(' + DC.fmtPppShort(minReg.med) + ')</b>부터 최고 <b>' + maxReg.name + '(' + DC.fmtPppShort(maxReg.med) + ')</b>까지 분포합니다.' : '표본 부족') + '</span></li>';
+
+    // Monthly chart (last 12 months)
+    var mMap = {};
+    cur.forEach(function (d) {
+      var m = mMap[d.ym] || { cnt: 0, sum: 0, ppps: [] };
+      m.cnt++; m.sum += d.p; if (d.lppp > 0) m.ppps.push(d.lppp);
+      mMap[d.ym] = m;
+    });
+    var months = Object.keys(mMap).sort().slice(-12);
+    var chartVals = months.map(function (ym) {
+      var o = mMap[ym];
+      if (S.chartMetric === "cnt") return o.cnt;
+      if (S.chartMetric === "sum") return Math.round(o.sum / 10000);
+      return Math.round(DC.median(o.ppps));
+    });
+    var maxV = Math.max(1, Math.max.apply(null, chartVals));
+    DC.$("#st-chart-title").textContent = S.chartMetric === "cnt" ? "월별 거래량" : (S.chartMetric === "sum" ? "월별 거래금액 (억)" : "월별 중위 평당가 (만원/평)");
+    DC.$("#st-chart").innerHTML = months.map(function (ym, i) {
+      var v = chartVals[i];
+      var h = Math.round((v / maxV) * 130);
+      var lbl = S.chartMetric === "cnt" ? v : (S.chartMetric === "sum" ? DC.num(v) : (v >= 10000 ? (v / 10000).toFixed(1) + "억" : DC.num(v)));
+      return '<div class="st-col"><span class="st-col-v num">' + lbl + '</span><div class="st-col-bar ' + (v === maxV ? 'peak' : '') + '" style="height:' + h + 'px"></div><span class="st-col-l">' + ym.slice(2).replace("-", ".") + '</span></div>';
+    }).join("");
+
+    // Composition 3 cards
+    function topBucket(arr, defs) {
+      var best = { lbl: "-", cnt: 0 };
+      defs.forEach(function (df) {
+        var c = arr.filter(df.fn).length;
+        if (c > best.cnt) best = { lbl: df.lbl, cnt: c };
+      });
+      var pct = arr.length ? (best.cnt / arr.length * 100).toFixed(1) : "0.0";
+      return { lbl: best.lbl, cnt: best.cnt, pct: pct };
+    }
+    var bPrice = topBucket(cur, [
+      { lbl: "10~30억", fn: function (x) { return x.p < 300000; } },
+      { lbl: "30~50억", fn: function (x) { return x.p >= 300000 && x.p < 500000; } },
+      { lbl: "50~100억", fn: function (x) { return x.p >= 500000 && x.p < 1000000; } },
+      { lbl: "100억 초과", fn: function (x) { return x.p >= 1000000; } }
+    ]);
+    var bAge = topBucket(cur.filter(function (x) { return x.yb > 0; }), [
+      { lbl: "0~10년", fn: function (x) { return 2026 - x.yb <= 10; } },
+      { lbl: "11~20년", fn: function (x) { var a = 2026 - x.yb; return a > 10 && a <= 20; } },
+      { lbl: "21~30년", fn: function (x) { var a = 2026 - x.yb; return a > 20 && a <= 30; } },
+      { lbl: "30년 초과", fn: function (x) { return 2026 - x.yb > 30; } }
+    ]);
+    var bLand = topBucket(cur.filter(function (x) { return x.la > 0; }), [
+      { lbl: "50평 이하", fn: function (x) { return x.la / DC.PY <= 50; } },
+      { lbl: "50~100평", fn: function (x) { var p = x.la / DC.PY; return p > 50 && p <= 100; } },
+      { lbl: "100~200평", fn: function (x) { var p = x.la / DC.PY; return p > 100 && p <= 200; } },
+      { lbl: "200평 초과", fn: function (x) { return x.la / DC.PY > 200; } }
+    ]);
+    DC.$("#st-comp-cards").innerHTML =
+      '<div class="st-card"><div class="st-card-kicker">주력 거래금액대</div><div style="font-size:20px;font-weight:800;color:var(--brand-navy);margin-top:4px">' + bPrice.lbl + '</div><div style="font-size:12.5px;color:var(--brand-blue);font-weight:700;margin-top:4px" class="num">' + bPrice.pct + '% · ' + DC.num(bPrice.cnt) + '건</div></div>' +
+      '<div class="st-card"><div class="st-card-kicker">주력 건물 연식</div><div style="font-size:20px;font-weight:800;color:var(--brand-navy);margin-top:4px">' + bAge.lbl + '</div><div style="font-size:12.5px;color:var(--brand-blue);font-weight:700;margin-top:4px" class="num">' + bAge.pct + '% · ' + DC.num(bAge.cnt) + '건</div></div>' +
+      '<div class="st-card"><div class="st-card-kicker">주력 대지규모</div><div style="font-size:20px;font-weight:800;color:var(--brand-navy);margin-top:4px">' + bLand.lbl + '</div><div style="font-size:12.5px;color:var(--brand-blue);font-weight:700;margin-top:4px" class="num">' + bLand.pct + '% · ' + DC.num(bLand.cnt) + '건</div></div>';
+
+    // SGG Rank table
+    if (!S.rankSelectedSg || !sggGroups[S.rankSelectedSg]) {
+      S.rankSelectedSg = sggArr.length ? sggArr[0].code : null;
+    }
+    DC.$("#st-sgg-rank").innerHTML = sggArr.map(function (g, i) {
+      var chgHtml = g.chg == null ? '<span style="color:var(--muted)">-</span>' :
+        '<span class="' + (g.chg >= 0 ? 'st-up' : 'st-dn') + '">' + (g.chg >= 0 ? '▲ ' : '▼ ') + Math.abs(g.chg).toFixed(1) + '%</span>';
+      return '<div class="st-rank-row ' + (g.code === S.rankSelectedSg ? 'active' : '') + '" data-sg="' + g.code + '">' +
+        '<span class="num">' + (i + 1) + '</span>' +
+        '<span>' + DC.esc(g.name) + '</span>' +
+        '<span class="num" style="text-align:right">' + g.n + '건</span>' +
+        '<span class="num" style="text-align:right">' + DC.fmtPppShort(g.med) + '</span>' +
+        '<span class="num" style="text-align:right">' + chgHtml + '</span>' +
+      '</div>';
+    }).join("");
+
+    DC.$$("#st-sgg-rank .st-rank-row").forEach(function (el) {
+      el.onclick = function () { S.rankSelectedSg = el.getAttribute("data-sg"); render(); };
+    });
+
+    // Dong Rank table for selected SGG
+    var targetSg = S.rankSelectedSg;
+    var sgNameShow = targetSg && DC.sggMap[targetSg] ? DC.sggMap[targetSg].name : "";
+    DC.$("#st-dong-rank-title").textContent = sgNameShow ? sgNameShow + " 법정동" : "법정동 비교";
+    var dGroups = {};
+    var sgList = targetSg && sggGroups[targetSg] ? sggGroups[targetSg].cur : [];
+    sgList.forEach(function (d) {
+      var dg = dGroups[d.dn] || { name: d.dn, list: [] };
+      dg.list.push(d); dGroups[d.dn] = dg;
+    });
+    var dArr = Object.values(dGroups).map(function (dg) {
+      return { name: dg.name, n: dg.list.length, med: DC.median(dg.list.map(function (x) { return x.lppp; })) };
+    }).sort(function (a, b) { return b.n - a.n; });
+
+    DC.$("#st-dong-rank").innerHTML = dArr.map(function (dg, i) {
+      var share = sgList.length ? (dg.n / sgList.length * 100).toFixed(1) + "%" : "-";
+      return '<a class="st-rank-row" href="transactions.html?sido=' + encodeURIComponent(S.sido) + '&sg=' + encodeURIComponent(targetSg) + '">' +
+        '<span class="num">' + (i + 1) + '</span>' +
+        '<span>' + DC.esc(dg.name) + '</span>' +
+        '<span class="num" style="text-align:right">' + dg.n + '건</span>' +
+        '<span class="num" style="text-align:right">' + DC.fmtPppShort(dg.med) + '</span>' +
+        '<span class="num" style="text-align:right;color:var(--muted)">' + share + '</span>' +
+      '</a>';
+    }).join("");
+  }
+
+  // Events
+  DC.$$("#period-pills .st-pill").forEach(function (b) {
+    b.onclick = function () {
+      S.years = Number(b.getAttribute("data-y"));
+      DC.$$("#period-pills .st-pill").forEach(function (x) { x.classList.toggle("on", x === b); });
+      render();
+    };
+  });
+  DC.$$("#sido-pills .st-pill").forEach(function (b) {
+    b.onclick = function () {
+      S.sido = b.getAttribute("data-sido");
+      S.sg = "all"; S.rankSelectedSg = null;
+      DC.$$("#sido-pills .st-pill").forEach(function (x) { x.classList.toggle("on", x === b); });
+      populateSgDropdown();
+      render();
+    };
+  });
+  DC.$("#st-sg-sel").onchange = function (e) {
+    S.sg = e.target.value;
+    S.rankSelectedSg = S.sg === "all" ? null : S.sg;
+    render();
+  };
+  DC.$$("#st-metric-seg button").forEach(function (b) {
+    b.onclick = function () {
+      S.chartMetric = b.getAttribute("data-m");
+      DC.$$("#st-metric-seg button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      render();
+    };
+  });
+
+  DC.loadData().then(function () {
+    populateSgDropdown();
+    render();
+  });
+})();
+</script>
+</body>
+</html>

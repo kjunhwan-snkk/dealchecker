@@ -1,0 +1,334 @@
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg: #f3f6f9;
+  --page-bg: #eaf0f7;
+  --paper: #ffffff;
+  --brand-navy: #091c30;
+  --brand-blue: #1f527e;
+  --brand-blue-strong: #1f527e;
+  --brand-data-blue: #2f6fa3;
+  --brand-blue-soft: #e8eef5;
+  --brand-blue-line: #d5dee8;
+  --ink: #142233;
+  --fc-text: #142233;
+  --fc-label: #526277;
+  --muted: #5f6f7f;
+  --line: #d5dee8;
+  --up: #c93a2c;
+  --dn: #1f527e;
+  --shadow: 0 8px 24px rgba(15, 47, 84, 0.08);
+  --shadow-sm: 0 2px 8px rgba(15, 47, 84, 0.06);
+  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+  --fs-xs: 11px;
+  --fs-sm: 12.5px;
+  --fs-md: 13.5px;
+  --fs-lg: 14.5px;
+  --fs-num: 17px;
+  --fw-regular: 500;
+  --fw-value: 600;
+  --fw-title: 700;
+  --fw-strong: 800;
+  --nav-h: 44px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { max-width: 100%; overflow-x: hidden; }
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--page-bg);
+  -webkit-font-smoothing: antialiased;
+}
+.num, .mono { font-variant-numeric: tabular-nums; }
+a { color: inherit; text-decoration: none; }
+button, input, select { font-family: inherit; }
+
+/* ========== Global Top Nav (44px) ========== */
+.dc-nav {
+  position: sticky; top: 0; z-index: 100;
+  height: var(--nav-h);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px;
+}
+.dc-nav-left { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.dc-logo {
+  display: flex; flex-direction: column; justify-content: center;
+  line-height: 1; flex-shrink: 0;
+}
+.dc-logo-title {
+  font-size: 16px; font-weight: 800; letter-spacing: -0.04em; color: var(--brand-navy);
+  display: flex; align-items: center; gap: 5px;
+}
+.dc-logo-sub {
+  font-size: 9.5px; font-weight: 600; color: var(--muted); margin-top: 2px; letter-spacing: -0.01em;
+}
+.dc-menu { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.dc-menu::-webkit-scrollbar { display: none; }
+.dc-menu a {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 30px; padding: 0 11px; border-radius: 7px;
+  font-size: 12.5px; font-weight: 600; color: var(--fc-label);
+  border: 1px solid transparent; white-space: nowrap; transition: all .15s;
+}
+.dc-menu a:hover { background: var(--bg); color: var(--ink); }
+.dc-menu a.active {
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+  border-color: var(--brand-blue-line);
+  font-weight: 700;
+}
+.dc-menu a svg { width: 14px; height: 14px; flex-shrink: 0; opacity: .82; }
+.dc-nav-right {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+.dc-badge-pill {
+  font-size: 11px; font-weight: 700; color: var(--brand-blue);
+  background: var(--brand-blue-soft); border: 1px solid var(--brand-blue-line);
+  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .dc-nav { padding: 0 10px; }
+  .dc-nav-left { gap: 8px; }
+  .dc-logo-sub { display: none; }
+  .dc-menu a { padding: 0 8px; font-size: 12px; }
+  .dc-menu a svg { display: none; }
+  .dc-badge-pill { display: none; }
+}
+
+/* ========== Common Cards / Badges / Buttons ========== */
+.dc-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.dc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 9px; font-size: var(--fs-sm); font-weight: 700;
+  padding: 8px 14px; cursor: pointer; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink); transition: all .15s;
+}
+.dc-btn:hover { background: var(--bg); }
+.dc-btn-navy {
+  background: var(--brand-navy); color: #fff; border-color: var(--brand-navy);
+}
+.dc-btn-navy:hover { background: #132d4a; }
+.dc-btn-blue {
+  background: var(--brand-blue); color: #fff; border-color: var(--brand-blue);
+}
+.dc-btn-blue:hover { background: #184266; }
+
+.dc-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+  background: var(--brand-blue-soft); color: var(--brand-blue);
+}
+.dc-chip.gray { background: #eef2f6; color: var(--fc-label); }
+.dc-chip.land { background: #fdf3e7; color: #9c5b12; }
+.dc-chip.wh { background: #eef1fa; color: #3a4f96; }
+
+/* ========== Search Autocomplete ========== */
+.dc-search-wrap { position: relative; }
+.dc-suggest {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 90;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(9, 28, 48, 0.14);
+  max-height: 280px; overflow-y: auto;
+}
+.dc-suggest-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #eef2f6;
+  font-size: 13px;
+}
+.dc-suggest-item:last-child { border-bottom: none; }
+.dc-suggest-item:hover { background: var(--bg); }
+.dc-suggest-item b { color: var(--brand-navy); font-weight: 700; }
+.dc-suggest-item small { color: var(--muted); font-size: 11.5px; }
+
+/* ========== Deal Card (dealchecker.kr style) ========== */
+.deal-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 14px;
+  transition: border-color .15s, box-shadow .15s;
+  cursor: pointer;
+}
+.deal-card:hover { border-color: var(--brand-blue); box-shadow: var(--shadow-sm); }
+.deal-card.active { border-color: var(--brand-navy); box-shadow: 0 0 0 2px rgba(9,28,48,.12); }
+.deal-card-top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  margin-bottom: 6px;
+}
+.deal-card-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.deal-num-badge {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--brand-navy); color: #fff;
+  font-size: 11px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.deal-card-addr {
+  font-size: 13.5px; font-weight: 700; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.deal-detail-btn {
+  flex-shrink: 0; height: 26px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--paper); color: var(--fc-label);
+  font-size: 11.5px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.deal-detail-btn:hover { background: var(--brand-blue-soft); color: var(--brand-blue); border-color: var(--brand-blue-line); }
+.deal-price-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px;
+}
+.deal-price { font-size: 16px; font-weight: 800; color: var(--brand-navy); }
+.deal-date { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.deal-spec-grid {
+  display: grid; grid-template-columns: 54px 1fr; gap: 4px 10px;
+  font-size: 12px; line-height: 1.45;
+  padding-top: 8px; border-top: 1px solid #eef2f6;
+}
+.deal-spec-k { color: var(--muted); font-weight: 600; }
+.deal-spec-v { color: var(--ink); font-weight: 500; }
+.deal-spec-v strong { color: var(--brand-navy); font-weight: 700; }
+.deal-card-foot {
+  margin-top: 9px; padding-top: 8px; border-top: 1px solid #eef2f6;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.deal-summary-link {
+  font-size: 12px; font-weight: 700; color: var(--brand-blue);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.deal-summary-link:hover { text-decoration: underline; }
+
+/* ========== Map Markers (dealchecker.kr style) ========== */
+.dc-sgg-bubble {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: rgba(15, 43, 74, 0.92);
+  color: #fff;
+  border: 2px solid rgba(255,255,255,.92);
+  box-shadow: 0 4px 14px rgba(9,28,48,.28);
+  cursor: pointer; text-align: center;
+  transition: transform .12s;
+}
+.dc-sgg-bubble:hover { transform: scale(1.07); background: var(--brand-navy); }
+.dc-sgg-bubble b { font-size: 11.5px; font-weight: 700; line-height: 1.1; }
+.dc-sgg-bubble span { font-size: 10.5px; font-weight: 800; color: #dbeafe; margin-top: 1px; }
+
+.dc-pill-pin {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #ffffff;
+  border: 1.5px solid var(--brand-navy);
+  border-radius: 999px;
+  padding: 3px 8px 3px 4px;
+  box-shadow: 0 3px 10px rgba(9, 28, 48, 0.18);
+  font-size: 11.5px; font-weight: 800; color: var(--brand-navy);
+  white-space: nowrap; cursor: pointer;
+  transition: transform .12s;
+}
+.dc-pill-pin:hover, .dc-pill-pin.selected {
+  background: var(--brand-navy); color: #fff; border-color: #fff; transform: scale(1.08);
+  z-index: 60;
+}
+.dc-pill-badge {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #9f1239; color: #fff;
+  font-size: 10px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.dc-pill-badge.land { background: #92400e; }
+.dc-pill-badge.wh { background: #3730a3; }
+.dc-pill-badge.num { background: var(--brand-blue); }
+
+.dc-target-pin {
+  width: 28px; height: 28px; border-radius: 50% 50% 50% 0;
+  background: var(--brand-blue); border: 2.5px solid #fff;
+  transform: rotate(-45deg);
+  box-shadow: 0 4px 12px rgba(9, 28, 48, 0.35);
+  display: flex; align-items: center; justify-content: center;
+}
+.dc-target-pin::after {
+  content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff;
+}
+
+/* ========== Map Floating Controls ========== */
+.dc-map-tools {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 30;
+  display: flex; align-items: center; gap: 2px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+  padding: 4px; box-shadow: var(--shadow);
+}
+.dc-map-tool-btn {
+  height: 30px; padding: 0 10px; border-radius: 7px; border: none;
+  background: transparent; color: var(--fc-label); font-size: 12px; font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+.dc-map-tool-btn:hover { background: var(--bg); color: var(--ink); }
+.dc-map-tool-btn.on { background: var(--brand-navy); color: #fff; }
+.dc-map-layer-btn {
+  position: absolute; bottom: 26px; left: 14px; z-index: 30;
+  height: 30px; padding: 0 11px; border-radius: 8px;
+  background: var(--paper); border: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 700; color: var(--ink);
+  box-shadow: var(--shadow-sm); cursor: pointer;
+}
+.dc-map-layer-btn.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
+
+/* ========== Modal (Building / Deal Detail) ========== */
+.dc-modal-backdrop {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(9, 28, 48, 0.55);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.dc-modal {
+  width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
+  background: var(--paper); border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(9, 28, 48, 0.28);
+  padding: 20px;
+}
+.dc-modal-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line);
+}
+.dc-modal-close {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font-size: 16px; cursor: pointer;
+  flex-shrink: 0;
+}
+.dc-modal-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+  margin-top: 14px;
+}
+.dc-modal-cell {
+  background: var(--bg); border-radius: 10px; padding: 10px 12px;
+}
+.dc-modal-cell span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+.dc-modal-cell strong { display: block; font-size: 14px; color: var(--ink); font-weight: 700; margin-top: 2px; }
+.dc-modal-hist { margin-top: 16px; }
+.dc-modal-hist h4 { font-size: 13px; font-weight: 700; color: var(--brand-navy); margin-bottom: 8px; }
+.dc-modal-hist-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 10px; border-radius: 8px; background: #f8fafc;
+  border: 1px solid #eef2f6; font-size: 12.5px; margin-bottom: 6px;
+}
+.dc-modal-foot {
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+  display: flex; justify-content: flex-end; gap: 8px;
+}
+
+/* ========== Print ========== */
+@media print {
+  .dc-nav, .dc-map-tools, .dc-map-layer-btn, .no-print { display: none !important; }
+  body { background: #fff; }
+}

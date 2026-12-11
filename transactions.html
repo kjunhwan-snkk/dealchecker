@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>실거래 · 딜체커 | 신한투자증권 김준환</title>
+<link rel="stylesheet" href="styles.css" />
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  .tx-shell {
+    display: flex; height: calc(100vh - var(--nav-h)); width: 100%;
+  }
+  .tx-side {
+    width: 400px; flex-shrink: 0; background: var(--bg);
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; height: 100%; overflow: hidden;
+  }
+  .tx-filters {
+    background: var(--paper); border-bottom: 1px solid var(--line);
+    padding: 12px 14px; flex-shrink: 0;
+  }
+  .tx-filter-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px;
+  }
+  .tx-filter-row2 {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+  }
+  .tx-sel {
+    width: 100%; height: 34px; padding: 0 8px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg);
+    font-size: 12.5px; font-weight: 700; color: var(--ink);
+  }
+  .tx-summary-bar {
+    padding: 10px 14px; background: var(--paper); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-shrink: 0;
+  }
+  .tx-summary-title { font-size: 14px; font-weight: 800; color: var(--brand-navy); }
+  .tx-summary-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .tx-list {
+    flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .tx-sgg-item {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 11px;
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: border-color .15s;
+  }
+  .tx-sgg-item:hover { border-color: var(--brand-blue); }
+  .tx-sgg-name { font-size: 14px; font-weight: 800; color: var(--brand-navy); }
+  .tx-sgg-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tx-sgg-cnt {
+    font-size: 13px; font-weight: 800; color: var(--brand-blue);
+    background: var(--brand-blue-soft); padding: 4px 10px; border-radius: 999px;
+  }
+
+  .tx-map-wrap { flex: 1; position: relative; height: 100%; background: #dde6f0; }
+  #nmap { width: 100%; height: 100%; }
+
+  .tx-geo-pill {
+    position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 25;
+    background: rgba(9,28,48,.82); color: #fff; font-size: 11px; font-weight: 600;
+    padding: 4px 12px; border-radius: 999px; pointer-events: none;
+  }
+
+  @media (max-width: 860px) {
+    html, body { height: auto; overflow: auto; }
+    .tx-shell { flex-direction: column-reverse; height: auto; }
+    .tx-map-wrap { height: 46vh; min-height: 300px; flex: none; }
+    .tx-side { width: 100%; height: auto; border-right: none; border-top: 1px solid var(--line); }
+    .tx-list { max-height: none; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<nav id="dc-nav"></nav>
+
+<main class="tx-shell">
+  <aside class="tx-side">
+    <div class="tx-filters">
+      <div class="tx-filter-row">
+        <select id="f-sido" class="tx-sel" aria-label="시도 선택">
+          <option value="수도권">수도권 전체</option>
+          <option value="서울" selected>서울특별시</option>
+          <option value="경기">경기도</option>
+          <option value="인천">인천광역시</option>
+        </select>
+        <select id="f-sg" class="tx-sel" aria-label="시군구 선택">
+          <option value="all">시군구 전체</option>
+        </select>
+        <select id="f-period" class="tx-sel" aria-label="기간 선택">
+          <option value="3m">최근 3개월</option>
+          <option value="6m">최근 6개월</option>
+          <option value="1y" selected>최근 1년</option>
+          <option value="3y">최근 3년</option>
+          <option value="all">전체 기간</option>
+        </select>
+      </div>
+      <div class="tx-filter-row2">
+        <select id="f-price" class="tx-sel" aria-label="금액대 선택">
+          <option value="10">10억 원 이상</option>
+          <option value="50">50억 원 이상</option>
+          <option value="100">100억 원 이상</option>
+        </select>
+        <select id="f-kind" class="tx-sel" aria-label="유형 선택">
+          <option value="all">유형 전체</option>
+          <option value="상업업무용">상업·업무용</option>
+          <option value="토지">토지</option>
+          <option value="공장·창고">공장·창고</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="tx-summary-bar">
+      <div>
+        <div class="tx-summary-title" id="tx-sum-title">불러오는 중...</div>
+        <div class="tx-summary-sub num" id="tx-sum-sub"></div>
+      </div>
+      <button type="button" class="dc-btn" id="btn-back-sgg" hidden style="padding:5px 10px;font-size:11.5px">전체 지역</button>
+    </div>
+
+    <div class="tx-list" id="tx-list"></div>
+  </aside>
+
+  <section class="tx-map-wrap">
+    <div id="nmap"></div>
+    <div class="dc-map-tools">
+      <button type="button" class="dc-map-tool-btn" id="btn-cad">지적도</button>
+      <button type="button" class="dc-map-tool-btn" id="btn-rad">반경 원</button>
+      <button type="button" class="dc-map-tool-btn" id="btn-unit">총액</button>
+    </div>
+    <button type="button" class="dc-map-layer-btn" id="btn-layer">위성지도</button>
+    <div class="tx-geo-pill" id="geo-pill" hidden></div>
+    <div id="map-auth-err" hidden style="position:absolute;inset:0;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;text-align:center">
+      <div><h3 style="color:var(--brand-navy)">네이버 지도 인증 확인 필요</h3><p style="font-size:13px;color:var(--muted);margin-top:6px">Client ID 및 Web 서비스 URL 등록을 확인해 주세요.</p></div>
+    </div>
+  </section>
+</main>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  DC.renderNav("transactions");
+
+  var S = {
+    sido: "서울", sg: "all", period: "1y", minEok: 10, kind: "all",
+    unit: "total", // total | ppp
+    cadastral: false, satellite: false, radiusOn: false,
+    focus: null, selectedDeal: null
+  };
+
+  var MAP = { map: null, ready: false, cad: null, iw: null, markers: [], circles: [], geoTimer: null, geoQueue: [] };
+
+  var params = new URLSearchParams(window.location.search);
+  if (params.get("sido")) S.sido = params.get("sido");
+  if (params.get("sg")) S.sg = params.get("sg");
+
+  function cutoffDate(period) {
+    if (period === "all") return "0000-00-00";
+    var latest = DC.deals.length ? DC.deals[0].d : "2026-12-01";
+    var dt = new Date(latest + "T00:00:00");
+    if (period === "3m") dt.setMonth(dt.getMonth() - 3);
+    else if (period === "6m") dt.setMonth(dt.getMonth() - 6);
+    else if (period === "1y") dt.setFullYear(dt.getFullYear() - 1);
+    else if (period === "3y") dt.setFullYear(dt.getFullYear() - 3);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function filteredDeals() {
+    var cut = cutoffDate(S.period);
+    var minMan = S.minEok * 10000;
+    return DC.deals.filter(function (d) {
+      if (S.sido !== "수도권" && d.sido !== S.sido) return false;
+      if (S.sg !== "all" && d.sg !== S.sg) return false;
+      if (d.d < cut) return false;
+      if (d.p < minMan) return false;
+      if (S.kind !== "all" && d.k !== S.kind) return false;
+      return true;
+    });
+  }
+
+  function buildSgOptions() {
+    var sel = DC.$("#f-sg");
+    var list = DC.meta.sgg.filter(function (g) {
+      return S.sido === "수도권" || g[2] === S.sido;
+    });
+    sel.innerHTML = '<option value="all">시군구 전체</option>' +
+      list.map(function (g) {
+        return '<option value="' + g[0] + '">' + (S.sido === "수도권" ? g[2] + " " : "") + g[1] + '</option>';
+      }).join("");
+    sel.value = S.sg;
+  }
+
+  function clearOverlays() {
+    MAP.markers.forEach(function (m) { m.setMap(null); });
+    MAP.circles.forEach(function (c) { c.setMap(null); });
+    MAP.markers = [];
+    MAP.circles = [];
+    if (MAP.iw) MAP.iw.close();
+    clearTimeout(MAP.geoTimer);
+    MAP.geoQueue = [];
+  }
+
+  function drawRadiusCircle(lat, lng) {
+    MAP.circles.forEach(function (c) { c.setMap(null); });
+    MAP.circles = [];
+    if (!S.radiusOn || !MAP.ready) return;
+    [250, 500].forEach(function (r) {
+      var c = new naver.maps.Circle({
+        map: MAP.map,
+        center: new naver.maps.LatLng(lat, lng),
+        radius: r,
+        strokeColor: "#1f527e",
+        strokeOpacity: 0.9,
+        strokeWeight: r === 500 ? 2.2 : 1.4,
+        strokeStyle: "shortdash",
+        fillColor: "#2f6fa3",
+        fillOpacity: r === 500 ? 0.06 : 0.03,
+        zIndex: 10
+      });
+      MAP.circles.push(c);
+    });
+  }
+
+  function openPinInfo(mk, d) {
+    S.selectedDeal = d;
+    if (S.radiusOn) {
+      var pos = mk.getPosition();
+      drawRadiusCircle(pos.lat(), pos.lng());
+    }
+    var html =
+      '<div style="padding:12px 14px;min-width:230px;font-family:var(--font-sans)">' +
+        '<div style="font-size:13.5px;font-weight:800;color:#091c30">' + DC.esc(d.shortAddr) + '</div>' +
+        '<div style="font-size:12px;color:#5f6f7f;margin-top:2px">' + DC.esc(d.u || d.k) + ' · ' + DC.esc(d.d) + '</div>' +
+        '<div style="font-size:15px;font-weight:800;color:#1f527e;margin-top:6px" class="num">' + DC.fmtEokFull(d.p) +
+          (d.lppp ? ' <span style="font-size:11.5px;font-weight:600;color:#526277">(' + DC.fmtPppShort(d.lppp) + ')</span>' : '') + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:10px">' +
+          '<button type="button" id="iw-detail" style="flex:1;height:28px;border-radius:7px;border:1px solid #d5dee8;background:#fff;font-size:12px;font-weight:700;cursor:pointer">상세</button>' +
+          '<a href="address.html?address=' + encodeURIComponent(d.addr) + '" style="flex:1.4;height:28px;border-radius:7px;background:#091c30;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none">주소 요약 보기</a>' +
+        '</div>' +
+      '</div>';
+    MAP.iw.setContent(html);
+    MAP.iw.open(MAP.map, mk);
+    setTimeout(function () {
+      var btn = document.getElementById("iw-detail");
+      if (btn) btn.onclick = function () { DC.openDetailModal(d); };
+    }, 30);
+
+    // highlight card
+    DC.$$(".deal-card").forEach(function (el) {
+      el.classList.toggle("active", el.getAttribute("data-pnu") === d.pn && el.getAttribute("data-d") === d.d);
+    });
+  }
+
+  function pumpGeo() {
+    var pill = DC.$("#geo-pill");
+    if (!MAP.geoQueue.length) {
+      if (pill) pill.hidden = true;
+      return;
+    }
+    if (pill) {
+      pill.hidden = false;
+      pill.textContent = "필지 좌표 확인 중 (" + MAP.geoQueue.length + "건 남음)";
+    }
+    var job = MAP.geoQueue.shift();
+    DC.geocode(job.d.addr, function (lat, lng) {
+      if (lat && lng) {
+        try { job.mk.setPosition(new naver.maps.LatLng(lat, lng)); } catch (e) {}
+      }
+      MAP.geoTimer = setTimeout(pumpGeo, 140);
+    });
+  }
+
+  function render() {
+    var rows = filteredDeals();
+    var med = DC.median(rows.map(function (d) { return d.lppp; }));
+    DC.$("#btn-back-sgg").hidden = (S.sg === "all");
+
+    if (S.sg === "all") {
+      DC.$("#tx-sum-title").textContent = (S.sido === "수도권" ? "수도권" : S.sido) + " 시군구별 실거래";
+      DC.$("#tx-sum-sub").textContent = DC.num(rows.length) + "건 · 중위 " + DC.fmtPpp(med);
+
+      // Group by sgg
+      var groups = {};
+      rows.forEach(function (d) {
+        var g = groups[d.sg] || { code: d.sg, name: d.sgName, sido: d.sido, list: [] };
+        g.list.push(d);
+        groups[d.sg] = g;
+      });
+      var gArr = Object.values(groups).sort(function (a, b) { return b.list.length - a.list.length; });
+      DC.$("#tx-list").innerHTML = gArr.map(function (g) {
+        var gm = DC.median(g.list.map(function (d) { return d.lppp; }));
+        return '<div class="tx-sgg-item" data-sg="' + g.code + '">' +
+          '<div>' +
+            '<div class="tx-sgg-name">' + (S.sido === "수도권" ? g.sido + " " : "") + DC.esc(g.name) + '</div>' +
+            '<div class="tx-sgg-meta num">중위 ' + DC.fmtPpp(gm) + '</div>' +
+          '</div>' +
+          '<span class="tx-sgg-cnt num">' + DC.num(g.list.length) + '건</span>' +
+        '</div>';
+      }).join("") || '<div style="padding:24px;text-align:center;color:var(--muted)">조건에 맞는 거래가 없습니다.</div>';
+
+      DC.$$(".tx-sgg-item").forEach(function (el) {
+        el.onclick = function () {
+          S.sg = el.getAttribute("data-sg");
+          DC.$("#f-sg").value = S.sg;
+          render();
+          fitCurrentSgg();
+        };
+      });
+
+      if (MAP.ready) {
+        clearOverlays();
+        gArr.forEach(function (g) {
+          var sggInfo = DC.sggMap[g.code];
+          if (!sggInfo || !sggInfo.lat) return;
+          var size = Math.round(48 + Math.min(24, Math.sqrt(g.list.length) * 2.2));
+          var mk = new naver.maps.Marker({
+            position: new naver.maps.LatLng(sggInfo.lat, sggInfo.lng),
+            map: MAP.map,
+            zIndex: 20 + g.list.length,
+            icon: {
+              content: '<div class="dc-sgg-bubble" style="width:' + size + 'px;height:' + size + 'px"><b>' + DC.esc(g.name) + '</b><span class="num">' + g.list.length + '건</span></div>',
+              size: new naver.maps.Size(size, size),
+              anchor: new naver.maps.Point(size / 2, size / 2)
+            }
+          });
+          naver.maps.Event.addListener(mk, "click", function () {
+            S.sg = g.code;
+            DC.$("#f-sg").value = S.sg;
+            render();
+            fitCurrentSgg();
+          });
+          MAP.markers.push(mk);
+        });
+      }
+    } else {
+      var sggObj = DC.sggMap[S.sg];
+      DC.$("#tx-sum-title").textContent = (sggObj ? sggObj.name : "") + " 실거래";
+      DC.$("#tx-sum-sub").textContent = DC.num(rows.length) + "건 · 중위 " + DC.fmtPpp(med);
+
+      var showRows = rows.slice(0, 120);
+      DC.$("#tx-list").innerHTML = showRows.map(function (d) {
+        return DC.renderDealCard(d);
+      }).join("") || '<div style="padding:24px;text-align:center;color:var(--muted)">조건에 맞는 거래가 없습니다.</div>';
+
+      if (MAP.ready) {
+        clearOverlays();
+        showRows.forEach(function (d, idx) {
+          var ll = DC.dealLatLng(d, idx);
+          var b = DC.kindBadge(d.k);
+          var txt = S.unit === "total" ? DC.fmtEok(d.p) : (d.lppp ? DC.fmtPppShort(d.lppp) : DC.fmtEok(d.p));
+          var mk = new naver.maps.Marker({
+            position: new naver.maps.LatLng(ll.lat, ll.lng),
+            map: MAP.map,
+            zIndex: 30,
+            icon: {
+              content: '<div class="dc-pill-pin"><span class="dc-pill-badge ' + b.cls + '">' + b.code + '</span><span class="num">' + DC.esc(txt) + '</span></div>',
+              anchor: new naver.maps.Point(34, 14)
+            }
+          });
+          naver.maps.Event.addListener(mk, "click", function () { openPinInfo(mk, d); });
+          MAP.markers.push(mk);
+          if (!ll.exact && idx < 45 && !DC.geoFail[d.addr]) {
+            MAP.geoQueue.push({ d: d, mk: mk });
+          }
+        });
+        pumpGeo();
+      }
+    }
+  }
+
+  function fitCurrentSgg() {
+    if (!MAP.ready) return;
+    if (S.sg === "all") {
+      MAP.map.morph(new naver.maps.LatLng(37.545, 126.98), S.sido === "수도권" ? 10 : 11);
+      return;
+    }
+    var g = DC.sggMap[S.sg];
+    if (g && g.lat) MAP.map.morph(new naver.maps.LatLng(g.lat, g.lng), 13);
+  }
+
+  // Events
+  DC.$("#f-sido").addEventListener("change", function (e) { S.sido = e.target.value; S.sg = "all"; buildSgOptions(); render(); fitCurrentSgg(); });
+  DC.$("#f-sg").addEventListener("change", function (e) { S.sg = e.target.value; render(); fitCurrentSgg(); });
+  DC.$("#f-period").addEventListener("change", function (e) { S.period = e.target.value; render(); });
+  DC.$("#f-price").addEventListener("change", function (e) { S.minEok = Number(e.target.value); render(); });
+  DC.$("#f-kind").addEventListener("change", function (e) { S.kind = e.target.value; render(); });
+  DC.$("#btn-back-sgg").addEventListener("click", function () { S.sg = "all"; DC.$("#f-sg").value = "all"; render(); fitCurrentSgg(); });
+
+  DC.$("#tx-list").addEventListener("click", function (e) {
+    var card = e.target.closest(".deal-card");
+    if (!card || e.target.closest("a")) return;
+    var pnu = card.getAttribute("data-pnu"), dt = card.getAttribute("data-d");
+    var deal = DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; });
+    if (!deal) return;
+    if (e.target.closest('[data-action="detail"]')) {
+      DC.openDetailModal(deal);
+    } else if (MAP.ready) {
+      var ll = DC.dealLatLng(deal, 0);
+      MAP.map.morph(new naver.maps.LatLng(ll.lat, ll.lng), 16);
+      var mk = MAP.markers.find(function (m) {
+        var p = m.getPosition();
+        return Math.abs(p.lat() - ll.lat) < 0.0002 && Math.abs(p.lng() - ll.lng) < 0.0002;
+      });
+      if (mk) openPinInfo(mk, deal);
+    }
+  });
+
+  DC.$("#btn-cad").onclick = function () {
+    if (!MAP.ready) return;
+    S.cadastral = !S.cadastral;
+    this.classList.toggle("on", S.cadastral);
+    if (S.cadastral) {
+      if (!MAP.cad) MAP.cad = new naver.maps.CadastralLayer();
+      MAP.cad.setMap(MAP.map);
+    } else if (MAP.cad) {
+      MAP.cad.setMap(null);
+    }
+  };
+  DC.$("#btn-rad").onclick = function () {
+    S.radiusOn = !S.radiusOn;
+    this.classList.toggle("on", S.radiusOn);
+    if (!S.radiusOn) { MAP.circles.forEach(function (c) { c.setMap(null); }); MAP.circles = []; }
+    else if (S.selectedDeal && MAP.ready) {
+      var ll = DC.dealLatLng(S.selectedDeal, 0);
+      drawRadiusCircle(ll.lat, ll.lng);
+    }
+  };
+  DC.$("#btn-unit").onclick = function () {
+    S.unit = S.unit === "total" ? "ppp" : "total";
+    this.textContent = S.unit === "total" ? "총액" : "평당가";
+    this.classList.toggle("on", S.unit === "ppp");
+    if (S.sg !== "all") render();
+  };
+  DC.$("#btn-layer").onclick = function () {
+    if (!MAP.ready) return;
+    S.satellite = !S.satellite;
+    this.classList.toggle("on", S.satellite);
+    this.textContent = S.satellite ? "일반지도" : "위성지도";
+    MAP.map.setMapTypeId(S.satellite ? naver.maps.MapTypeId.HYBRID : naver.maps.MapTypeId.NORMAL);
+  };
+
+  Promise.all([
+    DC.loadData(),
+    new Promise(function (res) { DC.loadNaverMaps(res); })
+  ]).then(function () {
+    DC.$("#f-sido").value = S.sido;
+    buildSgOptions();
+    if (window.naver && naver.maps) {
+      MAP.map = new naver.maps.Map("nmap", {
+        center: new naver.maps.LatLng(37.545, 126.98),
+        zoom: 11, minZoom: 8, maxZoom: 19, zoomControl: true, scaleControl: true
+      });
+      MAP.iw = new naver.maps.InfoWindow({ backgroundColor: "#fff", borderColor: "#d5dee8", borderWidth: 1 });
+      MAP.ready = true;
+      naver.maps.Event.addListener(MAP.map, "click", function (e) {
+        if (MAP.iw) MAP.iw.close();
+        if (S.radiusOn) drawRadiusCircle(e.coord.lat(), e.coord.lng());
+      });
+    }
+    render();
+    if (S.sg !== "all") fitCurrentSgg();
+  });
+})();
+</script>
+</body>
+</html>
