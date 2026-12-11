@@ -1075,8 +1075,9 @@ function drawMarkers(){
   }
   var th = ramp(groups.map(function(g){ return g.ppp; }), 5);
   var maxN = Math.max.apply(null, groups.map(function(g){ return g.n; }).concat([1]));
-  var lo = Math.min.apply(null, groups.map(function(g){ return g.ppp || 0; }).filter(function(v){ return v; }).concat([0]));
-  var hi = Math.max.apply(null, groups.map(function(g){ return g.ppp || 0; }).concat([0]));
+  var pvals = groups.map(function(g){ return g.ppp; }).filter(function(v){ return v != null && isFinite(v); });
+  var lo = pvals.length ? Math.min.apply(null, pvals) : null;
+  var hi = pvals.length ? Math.max.apply(null, pvals) : null;
   $("#legend").hidden = false;
   $("#legend").innerHTML = '<b style="color:var(--ink)">'+(S.sg !== "all" ? "법정동" : "시·군·구")+' 중위 평당가</b>'+
     '<span class="sw">'+SEQ.map(function(c){ return '<i style="background:'+c+'"></i>'; }).join("")+'</span>'+
