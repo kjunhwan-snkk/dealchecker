@@ -324,13 +324,15 @@
       '<div class="st-card"><div class="st-card-kicker">주력 건물 연식</div><div style="font-size:20px;font-weight:800;color:var(--brand-navy);margin-top:4px">' + bAge.lbl + '</div><div style="font-size:12.5px;color:var(--brand-blue);font-weight:700;margin-top:4px" class="num">' + bAge.pct + '% · ' + DC.num(bAge.cnt) + '건</div></div>' +
       '<div class="st-card"><div class="st-card-kicker">주력 대지규모</div><div style="font-size:20px;font-weight:800;color:var(--brand-navy);margin-top:4px">' + bLand.lbl + '</div><div style="font-size:12.5px;color:var(--brand-blue);font-weight:700;margin-top:4px" class="num">' + bLand.pct + '% · ' + DC.num(bLand.cnt) + '건</div></div>';
 
-    if (!S.rankSelectedSg || !sggGroups[S.rankSelectedSg]) {
-      S.rankSelectedSg = sggArr.length ? sggArr[0].code : null;
-    }
+    // When no specific gu is selected (S.sg === 'all' && !S.rankSelectedSg), show ALL dongs across the entire selected region (e.g. all 25 Seoul gus)
+    var targetSg = S.sg !== "all" ? S.sg : S.rankSelectedSg;
+    var sgNameShow = targetSg && DC.sggMap[targetSg] ? DC.sggMap[targetSg].name : "";
+    DC.$("#st-dong-rank-title").textContent = sgNameShow ? (sgNameShow + " 법정동") : (S.sido + " 전체 법정동");
+
     DC.$("#st-sgg-rank").innerHTML = sggArr.map(function (g, i) {
       var chgHtml = g.chg == null ? '<span style="color:var(--muted)">-</span>' :
         '<span class="' + (g.chg >= 0 ? 'st-up' : 'st-dn') + '">' + (g.chg >= 0 ? '▲ ' : '▼ ') + Math.abs(g.chg).toFixed(1) + '%</span>';
-      return '<div class="st-rank-row ' + (g.code === S.rankSelectedSg ? 'active' : '') + '" data-sg="' + g.code + '">' +
+      return '<div class="st-rank-row ' + (g.code === targetSg ? 'active' : '') + '" data-sg="' + g.code + '">' +
         '<span class="num">' + (i + 1) + '</span>' +
         '<span>' + DC.esc(g.name) + '</span>' +
         '<span class="num" style="text-align:right">' + g.n + '건</span>' +
@@ -340,25 +342,28 @@
     }).join("");
 
     DC.$$("#st-sgg-rank .st-rank-row").forEach(function (el) {
-      el.onclick = function () { S.rankSelectedSg = el.getAttribute("data-sg"); render(); };
+      el.onclick = function () {
+        var clicked = el.getAttribute("data-sg");
+        S.rankSelectedSg = (S.rankSelectedSg === clicked && S.sg === "all") ? null : clicked;
+        render();
+      };
     });
 
-    var targetSg = S.rankSelectedSg;
-    var sgNameShow = targetSg && DC.sggMap[targetSg] ? DC.sggMap[targetSg].name : "";
-    DC.$("#st-dong-rank-title").textContent = sgNameShow ? sgNameShow + " 법정동" : "법정동 비교";
     var dGroups = {};
-    var sgList = targetSg && sggGroups[targetSg] ? sggGroups[targetSg].cur : [];
+    var sgList = targetSg ? (sggGroups[targetSg] ? sggGroups[targetSg].cur : []) : cur;
     sgList.forEach(function (d) {
-      var dg = dGroups[d.dn] || { name: d.dn, list: [] };
-      dg.list.push(d); dGroups[d.dn] = dg;
+      var key = targetSg ? d.dn : (d.sg + "|" + d.dn);
+      var lbl = targetSg ? d.dn : (d.sgName + " " + d.dn);
+      var dg = dGroups[key] || { sg: d.sg, name: lbl, list: [] };
+      dg.list.push(d); dGroups[key] = dg;
     });
     var dArr = Object.values(dGroups).map(function (dg) {
-      return { name: dg.name, n: dg.list.length, med: DC.median(dg.list.map(function (x) { return x.lppp; })) };
+      return { sg: dg.sg, name: dg.name, n: dg.list.length, med: DC.median(dg.list.map(function (x) { return x.lppp; })) };
     }).sort(function (a, b) { return b.n - a.n; });
 
     DC.$("#st-dong-rank").innerHTML = dArr.map(function (dg, i) {
       var share = sgList.length ? (dg.n / sgList.length * 100).toFixed(1) + "%" : "-";
-      return '<a class="st-rank-row" href="transactions.html?sido=' + encodeURIComponent(S.sido) + '&sg=' + encodeURIComponent(targetSg) + '">' +
+      return '<a class="st-rank-row" href="transactions.html?sido=' + encodeURIComponent(S.sido) + '&sg=' + encodeURIComponent(dg.sg) + '">' +
         '<span class="num">' + (i + 1) + '</span>' +
         '<span>' + DC.esc(dg.name) + '</span>' +
         '<span class="num" style="text-align:right">' + dg.n + '건</span>' +
