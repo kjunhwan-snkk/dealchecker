@@ -1093,13 +1093,13 @@ function drawMarkers(){
     '<span>'+ppp(lo)+' ~ '+ppp(hi)+'</span><span>· 원 크기 = 거래 건수</span>';
   groups.forEach(function(g){
     var pk = pick(g.ppp, th);
-    var size = Math.round(24 + Math.sqrt(g.n/maxN) * 22);
+    var size = Math.round(22 + Math.sqrt(g.n/maxN) * 18);
     var label = S.sg !== "all" ? g.nm : g.nm;
-    var inner = '<b>'+num(g.n)+'</b>' + (size >= 38 ? '<i>'+ppp(g.ppp)+'</i>' : '') + '<span>'+esc(label)+'</span>';
+    var inner = '<b>'+num(g.n)+'</b>' + (size >= 34 ? '<i>'+ppp(g.ppp)+'</i>' : '') + '<span>'+esc(label)+'</span>';
     var mk = new naver.maps.Marker({
       position: new naver.maps.LatLng(g.lat, g.lng),
       map: MAP.map,
-      zIndex: 20,
+      zIndex: 20 + g.n,
       icon: bubbleIcon(inner, size, pk.c, pk.t)
     });
     mk._g = g;
