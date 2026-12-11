@@ -1765,6 +1765,12 @@ function boot(){
   loadLS();
   bind();
   loadMeta().then(function(){
+    $("#fSido").value = S.sido;
+    $("#fY").value = S.y;
+    $("#fM").value = S.m;
+    $("#fKind").value = S.kind;
+    $("#fMetric").value = S.metric;
+    $("#fBand").value = S.band;
     $("#pSub").textContent = filterLabel();
     buildSgOptions();
     return loadYear(2026);
