@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>실거래 · 딜체커 | 신한투자증권 김준환</title>
+<title>실거래 · 실거래 분석 | 신한투자증권 김준환</title>
 <link rel="stylesheet" href="styles.css" />
 <style>
   html, body { height: 100%; overflow: hidden; }
@@ -28,7 +28,7 @@
   .tx-sel {
     width: 100%; height: 34px; padding: 0 8px; border-radius: 8px;
     border: 1px solid var(--line); background: var(--bg);
-    font-size: 12.5px; font-weight: 700; color: var(--ink);
+    font-size: 12.5px; font-weight: 700; color: var(--ink); min-width: 0;
   }
   .tx-summary-bar {
     padding: 10px 14px; background: var(--paper); border-bottom: 1px solid var(--line);
@@ -42,32 +42,33 @@
   }
   .tx-sgg-item {
     background: var(--paper); border: 1px solid var(--line); border-radius: 11px;
-    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
-    cursor: pointer; transition: border-color .15s;
+    padding: 11px 14px; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: border-color .15s; flex-shrink: 0;
   }
   .tx-sgg-item:hover { border-color: var(--brand-blue); }
   .tx-sgg-name { font-size: 14px; font-weight: 800; color: var(--brand-navy); }
   .tx-sgg-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .tx-sgg-cnt {
     font-size: 13px; font-weight: 800; color: var(--brand-blue);
-    background: var(--brand-blue-soft); padding: 4px 10px; border-radius: 999px;
+    background: var(--brand-blue-soft); padding: 4px 10px; border-radius: 999px; flex-shrink: 0;
   }
 
-  .tx-map-wrap { flex: 1; position: relative; height: 100%; background: #dde6f0; }
+  .tx-map-wrap { flex: 1; position: relative; height: 100%; background: #dde8e1; }
   #nmap { width: 100%; height: 100%; }
 
   .tx-geo-pill {
     position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 25;
-    background: rgba(9,28,48,.82); color: #fff; font-size: 11px; font-weight: 600;
-    padding: 4px 12px; border-radius: 999px; pointer-events: none;
+    background: rgba(17, 43, 35, .86); color: #fff; font-size: 11px; font-weight: 600;
+    padding: 4px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap;
   }
 
   @media (max-width: 860px) {
-    html, body { height: auto; overflow: auto; }
+    html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
     .tx-shell { flex-direction: column-reverse; height: auto; }
-    .tx-map-wrap { height: 46vh; min-height: 300px; flex: none; }
+    .tx-map-wrap { height: 44vh; min-height: 290px; flex: none; }
     .tx-side { width: 100%; height: auto; border-right: none; border-top: 1px solid var(--line); }
-    .tx-list { max-height: none; overflow: visible; }
+    /* Keep list compact (~8 sgg rows) with inner scroll box */
+    .tx-list { max-height: 460px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   }
 </style>
 </head>
@@ -143,7 +144,7 @@
 
   var S = {
     sido: "서울", sg: "all", period: "1y", minEok: 10, kind: "all",
-    unit: "total", // total | ppp
+    unit: "total",
     cadastral: false, satellite: false, radiusOn: false,
     focus: null, selectedDeal: null
   };
@@ -209,12 +210,12 @@
         map: MAP.map,
         center: new naver.maps.LatLng(lat, lng),
         radius: r,
-        strokeColor: "#1f527e",
+        strokeColor: "#006839",
         strokeOpacity: 0.9,
         strokeWeight: r === 500 ? 2.2 : 1.4,
         strokeStyle: "shortdash",
-        fillColor: "#2f6fa3",
-        fillOpacity: r === 500 ? 0.06 : 0.03,
+        fillColor: "#2e7d5b",
+        fillOpacity: r === 500 ? 0.07 : 0.04,
         zIndex: 10
       });
       MAP.circles.push(c);
@@ -228,14 +229,14 @@
       drawRadiusCircle(pos.lat(), pos.lng());
     }
     var html =
-      '<div style="padding:12px 14px;min-width:230px;font-family:var(--font-sans)">' +
-        '<div style="font-size:13.5px;font-weight:800;color:#091c30">' + DC.esc(d.shortAddr) + '</div>' +
-        '<div style="font-size:12px;color:#5f6f7f;margin-top:2px">' + DC.esc(d.u || d.k) + ' · ' + DC.esc(d.d) + '</div>' +
-        '<div style="font-size:15px;font-weight:800;color:#1f527e;margin-top:6px" class="num">' + DC.fmtEokFull(d.p) +
-          (d.lppp ? ' <span style="font-size:11.5px;font-weight:600;color:#526277">(' + DC.fmtPppShort(d.lppp) + ')</span>' : '') + '</div>' +
+      '<div style="padding:12px 14px;min-width:225px;font-family:var(--font-sans)">' +
+        '<div style="font-size:13.5px;font-weight:800;color:#112b23">' + DC.esc(d.shortAddr) + '</div>' +
+        '<div style="font-size:12px;color:#5d746a;margin-top:2px">' + DC.esc(d.u || d.k) + ' · ' + DC.esc(d.d) + '</div>' +
+        '<div style="font-size:15px;font-weight:800;color:#006839;margin-top:6px" class="num">' + DC.fmtEokFull(d.p) +
+          (d.lppp ? ' <span style="font-size:11.5px;font-weight:600;color:#486157">(' + DC.fmtPppShort(d.lppp) + ')</span>' : '') + '</div>' +
         '<div style="display:flex;gap:6px;margin-top:10px">' +
-          '<button type="button" id="iw-detail" style="flex:1;height:28px;border-radius:7px;border:1px solid #d5dee8;background:#fff;font-size:12px;font-weight:700;cursor:pointer">상세</button>' +
-          '<a href="address.html?address=' + encodeURIComponent(d.addr) + '" style="flex:1.4;height:28px;border-radius:7px;background:#091c30;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none">주소 요약 보기</a>' +
+          '<button type="button" id="iw-detail" style="flex:1;height:28px;border-radius:7px;border:1px solid #d3e0d8;background:#fff;font-size:12px;font-weight:700;cursor:pointer">상세</button>' +
+          '<a href="address.html?address=' + encodeURIComponent(d.addr) + '" style="flex:1.4;height:28px;border-radius:7px;background:#112b23;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none">주소 요약 보기</a>' +
         '</div>' +
       '</div>';
     MAP.iw.setContent(html);
@@ -245,7 +246,6 @@
       if (btn) btn.onclick = function () { DC.openDetailModal(d); };
     }, 30);
 
-    // highlight card
     DC.$$(".deal-card").forEach(function (el) {
       el.classList.toggle("active", el.getAttribute("data-pnu") === d.pn && el.getAttribute("data-d") === d.d);
     });
@@ -279,7 +279,6 @@
       DC.$("#tx-sum-title").textContent = (S.sido === "수도권" ? "수도권" : S.sido) + " 시군구별 실거래";
       DC.$("#tx-sum-sub").textContent = DC.num(rows.length) + "건 · 중위 " + DC.fmtPpp(med);
 
-      // Group by sgg
       var groups = {};
       rows.forEach(function (d) {
         var g = groups[d.sg] || { code: d.sg, name: d.sgName, sido: d.sido, list: [] };
@@ -378,7 +377,6 @@
     if (g && g.lat) MAP.map.morph(new naver.maps.LatLng(g.lat, g.lng), 13);
   }
 
-  // Events
   DC.$("#f-sido").addEventListener("change", function (e) { S.sido = e.target.value; S.sg = "all"; buildSgOptions(); render(); fitCurrentSgg(); });
   DC.$("#f-sg").addEventListener("change", function (e) { S.sg = e.target.value; render(); fitCurrentSgg(); });
   DC.$("#f-period").addEventListener("change", function (e) { S.period = e.target.value; render(); });
@@ -450,7 +448,7 @@
         center: new naver.maps.LatLng(37.545, 126.98),
         zoom: 11, minZoom: 8, maxZoom: 19, zoomControl: true, scaleControl: true
       });
-      MAP.iw = new naver.maps.InfoWindow({ backgroundColor: "#fff", borderColor: "#d5dee8", borderWidth: 1 });
+      MAP.iw = new naver.maps.InfoWindow({ backgroundColor: "#fff", borderColor: "#d3e0d8", borderWidth: 1 });
       MAP.ready = true;
       naver.maps.Event.addListener(MAP.map, "click", function (e) {
         if (MAP.iw) MAP.iw.close();

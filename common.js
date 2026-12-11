@@ -73,10 +73,11 @@
   }
   DC.fmtPppShort = fmtPppShort;
 
+  // Pyeong-only area formatter (no m2)
   function fmtArea(m2) {
     if (!m2 || m2 <= 0) return "-";
     var py = m2 / PY;
-    return (Math.round(m2 * 10) / 10).toLocaleString("ko-KR") + "㎡ (" + (Math.round(py * 10) / 10).toLocaleString("ko-KR") + "평)";
+    return (Math.round(py * 10) / 10).toLocaleString("ko-KR") + "평";
   }
   DC.fmtArea = fmtArea;
 
@@ -164,7 +165,6 @@
     }
   };
 
-  // Load Naver Maps JS dynamically
   DC.loadNaverMaps = function (cb) {
     if (window.naver && window.naver.maps) { cb(); return; }
     window.navermap_authFailure = function () {
@@ -182,7 +182,6 @@
     document.head.appendChild(sc);
   };
 
-  // Data Loader
   DC.loadData = function () {
     if (DC._dataPromise) return DC._dataPromise;
     loadGeoCache();
@@ -211,7 +210,6 @@
         yearArrays.forEach(function (arr) {
           for (var i = 0; i < arr.length; i++) {
             var r = arr[i];
-            // ["c", "pn", "j", "d", "k", "u", "yb", "p", "la", "ba", "dt", "by"]
             var dm = DC.dongMap[r[0]];
             if (!dm) continue;
             var price = r[7];
@@ -247,10 +245,9 @@
     return DC._dataPromise;
   };
 
-  DC.dealLatLng = function (d, idx) {
+  DC.dealLatLng = function (d) {
     var g = DC.geoCache[d.addr];
     if (g && g[0]) return { lat: g[0], lng: g[1], exact: true };
-    // deterministic spread around dong centroid so pins don't overlap before geocoding
     var h = 0;
     var s = d.pn || d.addr;
     for (var i = 0; i < s.length; i++) h = ((h << 5) - h) + s.charCodeAt(i);
@@ -259,7 +256,7 @@
     return { lat: d.lat + dx, lng: d.lng + dy, exact: false };
   };
 
-  // Global Nav Render (excluding Volume Study as instructed)
+  // Global Nav Render (실거래 분석 브랜드 · 한글 메뉴)
   DC.renderNav = function (active, extraAddr) {
     var nav = document.getElementById("dc-nav");
     if (!nav) return;
@@ -267,15 +264,24 @@
     var items = [
       { id: "home", href: "index.html", label: "홈", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
       { id: "transactions", href: "transactions.html", label: "실거래", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>' },
-      { id: "dealcheck", href: "address.html" + addrParam + (addrParam ? "&tab=dealcheck" : "?address=" + encodeURIComponent("서울특별시 강남구 역삼동 659-1") + "&tab=dealcheck"), label: "딜체크", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
+      { id: "dealcheck", href: "address.html" + addrParam + (addrParam ? "&tab=dealcheck" : "?address=" + encodeURIComponent("서울특별시 강남구 역삼동 659-1") + "&tab=dealcheck"), label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
       { id: "stats", href: "stats.html", label: "시장분석", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>' }
     ];
     nav.className = "dc-nav";
     nav.innerHTML =
       '<div class="dc-nav-left">' +
-        '<a class="dc-logo" href="index.html">' +
-          '<span class="dc-logo-title">DEAL CHECKER</span>' +
-          '<span class="dc-logo-sub">신한투자증권 김준환</span>' +
+        '<a class="dc-logo" href="index.html" style="flex-direction:row;align-items:center;gap:8px">' +
+          '<svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+            '<rect width="32" height="32" rx="9" fill="#112b23"/>' +
+            '<path d="M8 23V14.5L13 11V23H8Z" fill="#7ec9a2"/>' +
+            '<path d="M14.5 23V8.5L20.5 6.5V23H14.5Z" fill="#006839"/>' +
+            '<path d="M22 23V13L25.5 14.5V23H22Z" fill="#cce3d6"/>' +
+            '<path d="M7 24.5H26" stroke="#cce3d6" stroke-width="1.6" stroke-linecap="round"/>' +
+          '</svg>' +
+          '<span style="display:flex;flex-direction:column;justify-content:center;line-height:1">' +
+            '<span class="dc-logo-title">실거래 분석</span>' +
+            '<span class="dc-logo-sub">신한투자증권 김준환</span>' +
+          '</span>' +
         '</a>' +
         '<div class="dc-menu">' +
           items.map(function (it) {
@@ -288,7 +294,9 @@
       '</div>';
   };
 
-  // Building & Deal Detail Modal
+  // Building & Deal Detail Modal:
+  // Left col: 매매가 / 토지 평단가 / 건물 평단가
+  // Right col: 토지 면적 / 연면적 / 규모 (PNU 제외, 평 단위만)
   DC.openDetailModal = function (d) {
     if (!d) return;
     var existing = document.getElementById("dc-detail-modal");
@@ -302,7 +310,7 @@
       '<div class="dc-modal" role="dialog" aria-modal="true">' +
         '<div class="dc-modal-head">' +
           '<div>' +
-            '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px">' +
+            '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:5px">' +
               '<span class="dc-chip ' + b.cls + '">' + esc(b.label) + '</span>' +
               (d.dt ? '<span class="dc-chip gray">' + esc(d.dt) + '</span>' : '') +
               (d.by ? '<span class="dc-chip gray">매수 ' + esc(d.by) + '</span>' : '') +
@@ -313,12 +321,12 @@
           '<button class="dc-modal-close" aria-label="닫기">×</button>' +
         '</div>' +
         '<div class="dc-modal-grid">' +
-          '<div class="dc-modal-cell"><span>거래금액</span><strong class="num" style="color:var(--brand-navy);font-size:17px">' + fmtEokFull(d.p) + '</strong></div>' +
-          '<div class="dc-modal-cell"><span>대지 평당가</span><strong class="num" style="color:var(--brand-blue)">' + fmtPpp(d.lppp) + '</strong></div>' +
-          '<div class="dc-modal-cell"><span>대지면적</span><strong class="num">' + fmtArea(d.la) + '</strong></div>' +
-          '<div class="dc-modal-cell"><span>연면적 (평당가)</span><strong class="num">' + (d.ba > 0 ? fmtArea(d.ba) + ' · ' + fmtPppShort(d.bppp) : '-') + '</strong></div>' +
-          '<div class="dc-modal-cell"><span>준공연도</span><strong>' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</strong></div>' +
-          '<div class="dc-modal-cell"><span>PNU (필지고유번호)</span><strong class="mono" style="font-size:12px">' + esc(d.pn || '-') + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>매매가</span><strong class="num" style="color:var(--brand-navy);font-size:17px">' + fmtEokFull(d.p) + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>토지 면적</span><strong class="num">' + fmtArea(d.la) + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>토지 평단가</span><strong class="num" style="color:var(--brand-blue)">' + fmtPpp(d.lppp) + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>연면적</span><strong class="num">' + fmtArea(d.ba) + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>건물 평단가</span><strong class="num" style="color:var(--brand-blue)">' + (d.ba > 0 ? fmtPpp(d.bppp) : '-') + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>규모</span><strong>' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</strong></div>' +
         '</div>' +
         '<div class="dc-modal-hist">' +
           '<h4>동일 필지 거래이력 (' + hist.length + '건)</h4>' +
@@ -331,7 +339,7 @@
         '</div>' +
         '<div class="dc-modal-foot">' +
           '<button class="dc-btn" id="dc-m-close-btn">닫기</button>' +
-          '<a class="dc-btn dc-btn-navy" href="address.html?address=' + encodeURIComponent(d.addr) + '">주소 요약 · 딜체크 보기 →</a>' +
+          '<a class="dc-btn dc-btn-navy" href="address.html?address=' + encodeURIComponent(d.addr) + '">주소 요약 · 가격검토 보기 →</a>' +
         '</div>' +
       '</div>';
     document.body.appendChild(div);
@@ -341,7 +349,7 @@
     div.onclick = function (e) { if (e.target === div) close(); };
   };
 
-  // Deal Card HTML helper
+  // Deal Card HTML helper (평 단위 통일, 연면적·건물 평단가 명확 분리)
   DC.renderDealCard = function (d, opts) {
     opts = opts || {};
     var b = kindBadge(d.k);
@@ -365,14 +373,14 @@
         (d.u ? '<span class="dc-chip gray">' + esc(d.u) + '</span>' : '') +
       '</div>' +
       '<div class="deal-spec-grid">' +
-        '<span class="deal-spec-k">토지</span><span class="deal-spec-v num">' + fmtArea(d.la) + (d.lppp ? ' · <strong>' + fmtPpp(d.lppp) + '</strong>' : '') + '</span>' +
-        '<span class="deal-spec-k">연면적</span><span class="deal-spec-v num">' + (d.ba > 0 ? fmtArea(d.ba) + ' · <strong>' + fmtPpp(d.bppp) + '</strong>' : '-') + '</span>' +
+        '<span class="deal-spec-k">토지</span><span class="deal-spec-v num">' + fmtArea(d.la) + (d.lppp ? ' · 토지 평단가 <strong>' + fmtPpp(d.lppp) + '</strong>' : '') + '</span>' +
+        '<span class="deal-spec-k">연면적</span><span class="deal-spec-v num">' + (d.ba > 0 ? fmtArea(d.ba) + ' · 건물 평단가 <strong>' + fmtPpp(d.bppp) + '</strong>' : '-') + '</span>' +
         '<span class="deal-spec-k">규모</span><span class="deal-spec-v">' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</span>' +
       '</div>' +
       (opts.hideSummaryLink ? '' :
         '<div class="deal-card-foot">' +
           '<a class="deal-summary-link" href="address.html?address=' + encodeURIComponent(d.addr) + '">주소 요약 보기 →</a>' +
-          '<a class="deal-summary-link" href="address.html?address=' + encodeURIComponent(d.addr) + '&tab=dealcheck">딜체크 검토 →</a>' +
+          '<a class="deal-summary-link" href="address.html?address=' + encodeURIComponent(d.addr) + '&tab=dealcheck">가격검토 →</a>' +
         '</div>') +
     '</article>';
   };
