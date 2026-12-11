@@ -1013,6 +1013,7 @@ function initMap(){
   });
   MAP.ready = true;
   MAP.failed = null;
+  window.__map = MAP.map;
   hideFallback();
   showSetup(null);
   MAP.iw = new naver.maps.InfoWindow({maxWidth: 300, backgroundColor: "#ffffff", borderColor: "#0a1d44", borderWidth: 1, anchorSize: new naver.maps.Size(10, 8)});
@@ -1189,11 +1190,21 @@ function fitPoints(pts, maxZoom){
   var maxLat = Math.max.apply(null, pts.map(function(p){ return p[0]; }));
   var minLng = Math.min.apply(null, pts.map(function(p){ return p[1]; }));
   var maxLng = Math.max.apply(null, pts.map(function(p){ return p[1]; }));
-  var pad = Math.max(0.002, Math.min(0.06, Math.max(maxLat-minLat, maxLng-minLng) * 0.25));
-  var b = new naver.maps.LatLngBounds(new naver.maps.LatLng(minLat-pad, minLng-pad), new naver.maps.LatLng(maxLat+pad, maxLng+pad));
-  try { MAP.map.fitBounds(b, {top:44, right:36, bottom:44, left:36}); if(maxZoom) MAP.map.setZoom(Math.min(MAP.map.getZoom()||maxZoom, maxZoom)); }
-  catch(e){ MAP.map.fitBounds(b); }
+  var cLat = (minLat + maxLat) / 2, cLng = (minLng + maxLng) / 2;
+  var latSpan = Math.max(0.0035, maxLat - minLat) * 1.35;
+  var lngSpan = Math.max(0.0035, maxLng - minLng) * 1.35;
+  var el = document.getElementById("nmap");
+  var h = (el && el.clientHeight) || 480;
+  var w = (el && el.clientWidth) || 700;
+  var mPerPxLat = 156543.03392 * Math.cos(cLat * Math.PI / 180);
+  var zLat = Math.log(mPerPxLat * h / (latSpan * 111320)) / Math.LN2;
+  var zLng = Math.log(mPerPxLat * w / (lngSpan * 111320 * Math.cos(cLat * Math.PI / 180))) / Math.LN2;
+  var z = Math.min(zLat, zLng);
+  z = Math.max(6, Math.min(maxZoom || 17, Math.floor(z)));
+  try { MAP.map.morph(new naver.maps.LatLng(cLat, cLng), z); }
+  catch(e){ try { MAP.map.setCenter(new naver.maps.LatLng(cLat, cLng)); MAP.map.setZoom(z); } catch(_){} }
 }
+
 function fitSgg(code){
   var list = (D.bySgg[code] || []).filter(function(g){ return g.k > 0; });
   fitPoints(list.map(function(g){ return [g.lat, g.lng]; }), 14);
