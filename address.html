@@ -312,7 +312,14 @@
       var out = {
         lat: item.point ? parseFloat(item.point.y) : 0,
         lng: item.point ? parseFloat(item.point.x) : 0,
-        la: 0, ba: 0, yb: 0, gongsiPpp: 0, gongsiYear: "", u: "", jimok: "", landUse: ""
+        la: 0, ba: 0, yb: 0, gongsiPpp: 0, gongsiYear: "", u: "", jimok: "", landUse: "", fl: ""
+      };
+      var bldgUrl = (out.lng && out.lat)
+        ? ("https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&geomFilter=POINT(" + out.lng + "%20" + out.lat + ")&format=json&size=5&page=1")
+        : "";
+      var USABILITY_MAP = {
+        "03000": "제1종근린생활시설", "04000": "제2종근린생활시설", "07000": "판매시설",
+        "10000": "교육연구시설", "14000": "업무시설", "15000": "숙박시설", "17000": "공장"
       };
       var tasks = [
         jsonp("https://api.vworld.kr/ned/data/ladfrlList?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=1&pageNo=1").then(function (r) {
@@ -322,7 +329,7 @@
             if (f.lndcgrCodeNm) out.jimok = f.lndcgrCodeNm;
           }
         }).catch(function () {}),
-        jsonp("https://api.vworld.kr/ned/data/getIndvdLandPriceAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=3&pageNo=1").then(function (r) {
+        jsonp("https://api.vworld.kr/ned/data/getIndvdLandPriceAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=50&pageNo=1").then(function (r) {
           var arr = r && r.indvdLandPrices && r.indvdLandPrices.field;
           if (Array.isArray(arr) && arr.length) {
             arr.sort(function (a, b) { return Number(b.stdrYear || 0) - Number(a.stdrYear || 0); });
@@ -342,15 +349,25 @@
             out.landUse = names.slice(0, 4).join(", ");
           }
         }).catch(function () {}),
-        jsonp("https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&attrFilter=PNU:=:" + pnu + "&format=json&size=5&page=1").then(function (r) {
+        bldgUrl ? jsonp(bldgUrl).then(function (r) {
           var feats = r && r.response && r.response.result && r.response.result.featureCollection && r.response.result.featureCollection.features;
           if (Array.isArray(feats) && feats.length) {
+            feats.sort(function (a, b) {
+              return (parseFloat((b.properties && b.properties.totalarea) || 0)) - (parseFloat((a.properties && a.properties.totalarea) || 0));
+            });
             var pr = feats[0].properties || {};
-            if (pr.total_area) out.ba = parseFloat(pr.total_area) || 0;
-            if (pr.use_apr_day) out.yb = parseInt(String(pr.use_apr_day).slice(0, 4), 10) || 0;
-            if (pr.main_purps_nm) out.u = pr.main_purps_nm;
+            if (pr.totalarea && parseFloat(pr.totalarea) > 0) out.ba = parseFloat(pr.totalarea);
+            if (pr.useapr_day) out.yb = parseInt(String(pr.useapr_day).slice(0, 4), 10) || 0;
+            var uCode = String(pr.usability || "");
+            if (USABILITY_MAP[uCode]) out.u = USABILITY_MAP[uCode];
+            else if (pr.bld_nm) out.u = pr.bld_nm;
+            var gFlr = parseInt(pr.grnd_flr, 10) || 0;
+            var uFlr = parseInt(pr.ugrnd_flr, 10) || 0;
+            if (gFlr > 0 || uFlr > 0) {
+              out.fl = (uFlr > 0 ? "지하" + uFlr + "층 / " : "") + (gFlr > 0 ? "지상" + gFlr + "층" : "");
+            }
           }
-        }).catch(function () {})
+        }).catch(function () {}) : Promise.resolve()
       ];
       await Promise.all(tasks);
       if (out.la > 0 || out.gongsiPpp > 0 || out.ba > 0 || out.landUse) return out;
@@ -394,21 +411,22 @@
           lat: 37.5135, lng: 127.0185, p: 0, la: kp ? (kp.la || 0) : 0, ba: kp ? (kp.ba || 0) : 0, lppp: 0, bppp: 0, yb: kp ? (kp.yb || 0) : 0, k: "상업업무용", u: (kp && kp.u) ? kp.u : "실거래 DB 미등록 (공부 입력·조회 가능)", d: "-", gongsiPpp: kp ? (kp.gongsiPpp || 0) : 0
         };
       }
-      if ((!cp || !cp.landUse || !cp.gongsiPpp) && getVworldKey()) {
+      if ((!cp || !cp.landUse || !cp.gongsiPpp || (cp.gongsiYear && Number(cp.gongsiYear) < 2024) || !cp.ba) && getVworldKey()) {
         fetchVworldForTarget(q).then(function (vw) {
           if (!vw) return;
           if (vw.la > 0 && !S.targetDeal.la) S.targetDeal.la = vw.la;
           if (vw.ba > 0 && !S.targetDeal.ba) S.targetDeal.ba = vw.ba;
           if (vw.yb > 0 && !S.targetDeal.yb) S.targetDeal.yb = vw.yb;
-          if (vw.gongsiPpp > 0 && !S.targetDeal.gongsiPpp) S.targetDeal.gongsiPpp = vw.gongsiPpp;
+          if (vw.gongsiPpp > 0 && (!S.targetDeal.gongsiPpp || (S.targetDeal.gongsiYear && Number(S.targetDeal.gongsiYear) < 2024))) S.targetDeal.gongsiPpp = vw.gongsiPpp;
           if (vw.gongsiYear) S.targetDeal.gongsiYear = vw.gongsiYear;
           if (vw.u && (!S.targetDeal.u || S.targetDeal.u.indexOf("미등록") >= 0)) S.targetDeal.u = vw.u;
           if (vw.jimok) S.targetDeal.jimok = vw.jimok;
           if (vw.landUse) S.targetDeal.landUse = vw.landUse;
+          if (vw.fl) S.targetDeal.fl = vw.fl;
           saveCustomParcel(q, {
             la: S.targetDeal.la, ba: S.targetDeal.ba, yb: S.targetDeal.yb,
             gongsiPpp: S.targetDeal.gongsiPpp, gongsiYear: S.targetDeal.gongsiYear,
-            u: S.targetDeal.u, k: S.targetDeal.k, jimok: S.targetDeal.jimok, landUse: S.targetDeal.landUse
+            u: S.targetDeal.u, k: S.targetDeal.k, jimok: S.targetDeal.jimok, landUse: S.targetDeal.landUse, fl: S.targetDeal.fl
           });
           renderPanel();
         });
@@ -682,7 +700,7 @@
             '<div class="ad-kv"><span>토지 면적</span><strong class="num">' + DC.fmtArea(d.la) + '</strong></div>' +
             '<div class="ad-kv"><span>연면적</span><strong class="num">' + DC.fmtArea(d.ba) + '</strong></div>' +
             '<div class="ad-kv"><span>개별공시지가</span><strong class="num">' + (d.gongsiPpp ? DC.fmtPpp(d.gongsiPpp) : '확인 필요') + '</strong></div>' +
-            '<div class="ad-kv"><span>규모</span><strong>' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</strong></div>' +
+            '<div class="ad-kv"><span>규모</span><strong>' + ((d.fl ? d.fl + (d.yb ? ' · ' + d.yb + '년' : '') : (d.yb ? d.yb + '년 준공' : '확인 필요'))) + '</strong></div>' +
           '</div>' +
         '</div>' +
         '<div class="ad-sec" id="ov-manual-box" style="' + ((d.la > 0 && !S.showManualBox) ? 'display:none;' : '') + 'border-color:var(--brand-blue);background:#f6faf7">' +
