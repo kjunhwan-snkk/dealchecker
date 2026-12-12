@@ -1275,8 +1275,10 @@
         var dir = new THREE.DirectionalLight(0xffffff, 1.05);
         dir.position.set(120, 180, 90);
         R3.scene.add(dir);
-        var grid = new THREE.GridHelper(600, 60, 0x2a5a48, 0x1d4033);
+        var grid = new THREE.GridHelper(400, 40, 0x3a6d59, 0x23493b);
         grid.position.y = -0.02;
+        grid.material.transparent = true;
+        grid.material.opacity = 0.55;
         R3.scene.add(grid);
         R3.group = new THREE.Group();
         R3.scene.add(R3.group);
@@ -1314,7 +1316,7 @@
     var siteShape = shapeOf(poly);
     var siteGeo = new THREE.ExtrudeGeometry(siteShape, { depth: 0.5, bevelEnabled: false });
     siteGeo.rotateX(Math.PI / 2);
-    var siteMesh = new THREE.Mesh(siteGeo, new THREE.MeshStandardMaterial({ color: 0x1c4034, roughness: 0.95 }));
+    var siteMesh = new THREE.Mesh(siteGeo, new THREE.MeshStandardMaterial({ color: 0x2a5b47, roughness: 0.92 }));
     siteMesh.position.y = 0.5;
     R3.group.add(siteMesh);
     // 대지 경계선 (닫힌 루프)
@@ -1379,8 +1381,11 @@
     R3.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(roadPts),
       new THREE.LineBasicMaterial({ color: 0x4f7a68, transparent: true, opacity: 0.6 })));
 
-    R3.target = [0, Math.max(4, y / 2), 0];
-    R3.radius = Math.max(90, Math.max(bbox(poly)[2] - bbox(poly)[0], bbox(poly)[3] - bbox(poly)[1]) * 2.6);
+    var bb = bbox(poly);
+    var span = Math.max(bb[2] - bb[0], bb[3] - bb[1]);
+    R3.target = [0, Math.min(y * 0.45, 16), 0];
+    R3.radius = clamp(Math.max(span * 2.2, y * 2.4, 40), 40, 600);
+    R3.phi = 0.98;
   }
 
   function updateCamera() {
