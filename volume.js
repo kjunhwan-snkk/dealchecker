@@ -2083,6 +2083,15 @@
 
   /* ---------------- 이벤트 ---------------- */
   function bindStatic() {
+    var mub = $("#vs-mainuse");
+    if (mub) mub.addEventListener("change", function () {
+      if (!S.ready) { mub.value = S.mainUse; return; }
+      applyProfile(mub.value);
+      S.floor = 1;
+      renderControls();
+      renderAll(true);
+      setStatus(profileOf().label + " 기준으로 층고·코어율·매스·주차·단가를 바꿨습니다. 지상 " + S.params.floors + "층 · 용적률 상한 " + n2(S.params.farLimit) + "%", "ok");
+    });
     $("#vs-search-form").addEventListener("submit", function (e) {
       e.preventDefault();
       var v = $("#vs-search-input").value.trim();
