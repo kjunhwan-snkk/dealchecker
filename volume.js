@@ -309,7 +309,7 @@
         if (f) {
           S.ring = ringOf(f);
           if (f.properties) {
-            if (f.properties.jiga) S.jiga = parseFloat(f.properties.jiga) || 0;
+            if (f.properties.jiga) { S.jiga = parseFloat(f.properties.jiga) || 0; S.jigaYear = String(f.properties.gosi_year || ""); }
             if (f.properties.addr) S.addr = f.properties.addr;
           }
         }
@@ -330,7 +330,7 @@
         if (Array.isArray(arr) && arr.length) {
           arr.sort(function (a, b) { return Number(b.stdrYear || 0) - Number(a.stdrYear || 0); });
           var v = parseFloat(arr[0].pblntfPclnd) || 0;
-          if (v > 0) { S.jiga = v; S.jigaYear = String(arr[0].stdrYear || ""); }
+          if (v > 0 && !S.jiga) { S.jiga = v; S.jigaYear = String(arr[0].stdrYear || ""); }
         }
       }).catch(function () {});
 
@@ -652,6 +652,7 @@
     for (v = b[3] - set - depth; v >= b[1] + set; v -= pitch) vLines.push(v);
     vLines.forEach(function (vv) {
       var rowStalls = [];
+      var uMin = 1e9, uMax = -1e9;
       [1, -1].forEach(function (dir) {
         var u = dir > 0 ? b[0] + set : b[2] - set - 2.5;
         var guard = 0;
@@ -668,14 +669,18 @@
               uv: [uu, vv, w, depth]
             };
             placed.push(st); rowStalls.push(st);
+            uMin = Math.min(uMin, uu); uMax = Math.max(uMax, uu + w);
             u += dir > 0 ? w : -w;
           } else {
             u += dir > 0 ? 2.5 : -2.5;
           }
         }
       });
-      if (rowStalls.length) {
-        rows.push({ aisleA: toXY(b[0] + set, vv + depth + 3), aisleB: toXY(b[2] - set, vv + depth + 3) });
+      if (rowStalls.length && uMax - uMin > 6) {
+        rows.push({
+          aisleA: toXY(uMin + 1, vv + depth + 3),
+          aisleB: toXY(uMax - 1, vv + depth + 3)
+        });
       }
     });
     return { stalls: placed, rows: rows };
