@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="주소 요약 및 가격검토 · 실거래 분석" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612121355" />
+<link rel="stylesheet" href="styles.css?v=202612121405" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -241,6 +241,128 @@
   };
 
   var MAP = { map: null, ready: false, cad: null, iw: null, markers: [], circles: [] };
+
+  // ===== 시점수정 · 건물 감가 (감정평가 실무 기준) =====
+  // data/land_index.json: 한국부동산원 R-ONE (월) 지역별 지가변동률 2022.01~2026.10 시·도
+  var LAND = { data: null, ready: false };
+
+  // 신축단가 가정 (원/㎡, 2026년 기준 · 감정평가 적산가격 실무 참고치)
+  var NEWBUILD_WON_M2 = [
+    ["판매시설", 2600000], ["업무시설", 2700000],
+    ["제1종근린생활", 2300000], ["제2종근린생활", 2300000],
+    ["숙박시설", 2800000], ["교육연구시설", 2400000],
+    ["공장", 1500000], ["창고", 1400000],
+    ["위험물", 1500000], ["자동차", 1800000],
+    ["주택", 2200000], ["다세대", 2100000], ["다가구", 2100000]
+  ];
+  var RESIDUAL_FLOOR = 0.10;   // 잔존율 하한
+  var BASE_YEAR = 2026;
+
+  function loadLandIndex() {
+    return fetch("data/land_index.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.cumIndex) { LAND.data = d; LAND.ready = true; }
+        return LAND.data;
+      })
+      .catch(function () { return null; });
+  }
+
+  function newbuildCost(u) {
+    var s = String(u || "");
+    for (var i = 0; i < NEWBUILD_WON_M2.length; i++) {
+      if (s.indexOf(NEWBUILD_WON_M2[i][0]) >= 0) return NEWBUILD_WON_M2[i][1];
+    }
+    return 2400000;
+  }
+  function lifeYears(u) {
+    var s = String(u || "");
+    if (s.indexOf("공장") >= 0) return 40;
+    if (s.indexOf("창고") >= 0) return 35;
+    return 45;   // 철근콘크리트조 상업·업무용
+  }
+  // 정액법: 연 감가율 = (1 - 잔존율) / 경제적 내용연수, 잔존율 하한 적용
+  function residualRatio(yb, u) {
+    if (!yb) return RESIDUAL_FLOOR;
+    var age = Math.max(0, BASE_YEAR - Number(yb));
+    var r = 1 - (1 - RESIDUAL_FLOOR) * age / lifeYears(u);
+    return Math.max(RESIDUAL_FLOOR, Math.min(1, r));
+  }
+  function bldgValueMan(ba, yb, u) {
+    if (!(ba > 0) || !(yb > 0)) return 0;
+    return newbuildCost(u) * ba * residualRatio(yb, u) / 10000;
+  }
+
+  // 용도지역별 건축 가능 용도 · 건폐율/용적률 (국토계획법 시행령 법정 상한, 조례로 조정)
+  var ZONE_GUIDE = [
+    { key: "제1종전용주거", use: "단독주택, 제1종근린생활시설(일부)", bc: "50%", far: "50~100%" },
+    { key: "제2종전용주거", use: "단독·공동주택(4층 이하), 제1종근린생활시설", bc: "50%", far: "50~150%" },
+    { key: "제1종일반주거", use: "단독·공동주택(4층 이하), 제1·2종근린생활, 교육·종교시설", bc: "60%", far: "100~200%" },
+    { key: "제2종일반주거", use: "공동주택, 근린생활시설, 업무시설(일부)", bc: "60%", far: "100~250%" },
+    { key: "제3종일반주거", use: "중층 공동주택, 근린생활·업무·교육시설", bc: "50%", far: "150~300%" },
+    { key: "준주거", use: "공동주택(70% 이내)과 상업·업무시설", bc: "70%", far: "200~500%" },
+    { key: "중심상업", use: "상업·업무시설 전반, 공동주택(일부)", bc: "90%", far: "200~1,500%" },
+    { key: "일반상업", use: "상업·업무시설, 공동주택(일부)", bc: "80%", far: "200~1,300%" },
+    { key: "근린상업", use: "근린생활시설, 업무시설", bc: "70%", far: "200~900%" },
+    { key: "유통상업", use: "유통시설, 상업·업무시설", bc: "80%", far: "200~1,100%" },
+    { key: "전용공업", use: "공장(공해성)", bc: "70%", far: "150~300%" },
+    { key: "일반공업", use: "공장, 창고시설", bc: "70%", far: "200~350%" },
+    { key: "준공업", use: "공장·창고, 상업·업무·주거(일부)", bc: "70%", far: "200~400%" },
+    { key: "보전녹지", use: "제한적 개발(공원·녹지)", bc: "20%", far: "50~80%" },
+    { key: "생산녹지", use: "농업·임업 관련 시설", bc: "20%", far: "50~100%" },
+    { key: "자연녹지", use: "단독주택·근린생활(제한), 농림시설", bc: "20%", far: "50~100%" },
+    { key: "계획관리", use: "주거·상업·공업(계획적 개발)", bc: "40%", far: "50~100%" },
+    { key: "생산관리", use: "농림·공업(제한)", bc: "40%", far: "50~80%" },
+    { key: "보전관리", use: "자연환경 보전", bc: "20%", far: "50~80%" },
+    { key: "농림", use: "농림·임업 시설", bc: "20%", far: "50~80%" },
+    { key: "자연환경보전", use: "보전 중심", bc: "20%", far: "50~80%" }
+  ];
+  function zoneGuide(landUse) {
+    var s = String(landUse || "");
+    if (!s) return null;
+    for (var i = 0; i < ZONE_GUIDE.length; i++) {
+      if (s.indexOf(ZONE_GUIDE[i].key) >= 0) return ZONE_GUIDE[i];
+    }
+    return null;
+  }
+
+  function sidoKey(sido) {
+    if (sido === "서울" || sido === "경기" || sido === "인천") return sido;
+    return "전국";
+  }
+  function ymOf(dateStr) {
+    return String(dateStr || "").slice(0, 7).replace("-", "");
+  }
+  function landCum(region, ym) {
+    if (!LAND.data || !LAND.data.cumIndex) return null;
+    var ser = LAND.data.cumIndex[region] || LAND.data.cumIndex["전국"];
+    if (!ser) return null;
+    if (ser[ym] != null) return ser[ym];
+    var months = Object.keys(ser).sort();
+    var lo = months[0];
+    for (var i = 0; i < months.length; i++) {
+      if (months[i] <= ym) lo = months[i]; else break;
+    }
+    return ser[lo];
+  }
+  // 사례 계약시점 → 평가기준일(최신 공표월) 시점수정 배율
+  function timeAdjustInfo(dateStr, sido) {
+    var toYm = (LAND.data && LAND.data.latestMonth) ? LAND.data.latestMonth : "";
+    var fromYm = ymOf(dateStr);
+    var region = sidoKey(sido);
+    var a = fromYm ? landCum(region, fromYm) : null;
+    var b = toYm ? landCum(region, toYm) : null;
+    if (a && b) {
+      var f = b / a;
+      return {
+        factor: f, pct: (f - 1) * 100, region: region, fromYm: fromYm, toYm: toYm, fallback: false,
+        label: region + " 지가변동률 " + fromYm.slice(0, 4) + "." + fromYm.slice(4) + "→" + toYm.slice(0, 4) + "." + toYm.slice(4)
+      };
+    }
+    var yr = Number(String(dateStr || "").slice(0, 4)) || BASE_YEAR - 1;
+    var ff = 1 + (BASE_YEAR - yr) * 0.025;
+    return { factor: ff, pct: (ff - 1) * 100, region: "", fromYm: fromYm, toYm: "", fallback: true, label: "연 2.5% 가정" };
+  }
 
   DC.renderNav(S.tab === "dealcheck" ? "dealcheck" : "transactions", S.addr);
 
@@ -525,20 +647,32 @@
   function computeValuation() {
     var picks = S.nearbyAll.filter(function (x) { return S.selectedPicks[dealKey(x.deal)] && x.deal.lppp > 0; });
     if (!picks.length) return null;
-    var latestYear = 2026;
     var adjusted = picks.map(function (x) {
       var d = x.deal;
-      var yr = Number(d.d.slice(0, 4)) || 2025;
-      var timeAdj = 1 + (latestYear - yr) * 0.025;
+      var ta = timeAdjustInfo(d.d, d.sido);
+      var timeAdj = ta.factor;
       var sizeAdj = 1.0;
       if (S.targetDeal.la > 0 && d.la > 0) {
         var r = S.targetDeal.la / d.la;
         if (r > 1.5) sizeAdj = 0.96;
         else if (r < 0.67) sizeAdj = 1.04;
       }
+      // 복합부동산: 총매매가에서 건물 잔존가치를 정액법 감가로 분리 → 순수 토지단가
+      var bldgVal = 0, bldgShare = 0, landBasisPpp = d.lppp;
+      if (d.k !== "토지" && d.ba > 0 && d.yb > 0 && d.p > 0 && d.la > 0) {
+        bldgVal = bldgValueMan(d.ba, d.yb, d.u);
+        if (bldgVal > d.p * 0.8) bldgVal = d.p * 0.8;   // 건물분 상한 80%
+        var landVal = Math.max(d.p * 0.2, d.p - bldgVal);
+        bldgShare = (1 - landVal / d.p) * 100;
+        landBasisPpp = landVal / (d.la / DC.PY);
+      }
       var distW = 1 / Math.max(40, x.dist + 40);
-      var adjPpp = d.lppp * timeAdj * sizeAdj;
-      return { item: x, rawPpp: d.lppp, adjPpp: adjPpp, timeAdj: timeAdj, sizeAdj: sizeAdj, weight: distW };
+      var adjPpp = landBasisPpp * timeAdj * sizeAdj;
+      return {
+        item: x, rawPpp: landBasisPpp, grossPpp: d.lppp, adjPpp: adjPpp, timeAdj: timeAdj,
+        timePct: ta.pct, timeLabel: ta.label, timeFallback: ta.fallback,
+        sizeAdj: sizeAdj, weight: distW, bldgVal: bldgVal, bldgShare: bldgShare
+      };
     });
     var sumW = adjusted.reduce(function (s, a) { return s + a.weight; }, 0);
     adjusted.forEach(function (a) { a.share = (a.weight / sumW) * 100; });
@@ -556,12 +690,15 @@
     var hasArea = S.targetDeal.la > 0;
     var targetLandPy = hasArea ? (S.targetDeal.la / DC.PY) : 0;
     var estLandTotal = hasArea ? estLandPpp * targetLandPy : 0;
-    var bAge = S.targetDeal.yb ? Math.max(1, 2026 - S.targetDeal.yb) : 25;
-    var bUnitMan = Math.max(15, 250 * Math.max(0.08, 1 - bAge * 0.025));
-    var estBldgTotal = (hasArea && S.targetDeal.ba > 0) ? (S.targetDeal.ba / DC.PY) * bUnitMan : 0;
+    var bAge = S.targetDeal.yb ? Math.max(1, BASE_YEAR - S.targetDeal.yb) : 25;
+    var ybEff = S.targetDeal.yb || (BASE_YEAR - bAge);
+    var bResidRatio = residualRatio(ybEff, S.targetDeal.u);
+    var bUnitWon = newbuildCost(S.targetDeal.u);
+    var bLife = lifeYears(S.targetDeal.u);
+    var estBldgTotal = (hasArea && S.targetDeal.ba > 0) ? bldgValueMan(S.targetDeal.ba, ybEff, S.targetDeal.u) : 0;
     var totalEst = estLandTotal + estBldgTotal;
     var avgRawTotal = picks.reduce(function (s, x) { return s + x.deal.p; }, 0) / picks.length;
-    var medRawPpp = DC.median(picks.map(function (x) { return x.deal.lppp; }));
+    var medRawPpp = DC.median(adjusted.map(function (a) { return a.rawPpp; }));
     var minAdj = Math.min.apply(null, adjusted.map(function (a) { return a.adjPpp; }));
     var maxAdj = Math.max.apply(null, adjusted.map(function (a) { return a.adjPpp; }));
     return {
@@ -578,7 +715,11 @@
       totalEst: totalEst,
       minAdj: minAdj,
       maxAdj: maxAdj,
-      medAdj: DC.median(adjusted.map(function (a) { return a.adjPpp; }))
+      medAdj: DC.median(adjusted.map(function (a) { return a.adjPpp; })),
+      bAge: bAge, bResidRatio: bResidRatio, bUnitWon: bUnitWon, bLife: bLife,
+      timeLatest: (LAND.data && LAND.data.latestMonth) ? LAND.data.latestMonth : "",
+      timeRegion: sidoKey(S.targetDeal.sido),
+      timeFallback: adjusted.length ? !!adjusted[0].timeFallback : true
     };
   }
 
@@ -999,8 +1140,8 @@
             '<h3 style="font-size:14px;font-weight:800;color:var(--brand-navy);margin-bottom:8px">가격 산출 과정</h3>' +
             '<div class="dc-step-row"><span>① 사용자 선택 사례</span><span class="num">' + val.picks.length + '건</span></div>' +
             '<div class="dc-step-row"><span>② 거래가격 단순 평균</span><span class="num">' + DC.fmtEokFull(val.avgRawTotal) + '</span></div>' +
-            '<div class="dc-step-row"><span>③ 보정 전 대지평당가 중위</span><span class="num">' + DC.fmtPpp(val.medRawPpp) + '</span></div>' +
-            '<div class="dc-step-row"><span>④ 시점·규모 보정 후 평당가</span><span class="num">' + DC.fmtPpp(val.rawEstLandPpp) + '</span></div>' +
+            '<div class="dc-step-row"><span>③ 보정 전 순수토지단가 중위</span><span class="num">' + DC.fmtPpp(val.medRawPpp) + '</span></div>' +
+            '<div class="dc-step-row"><span>④ 시점수정·규모보정 후 평당가</span><span class="num">' + DC.fmtPpp(val.rawEstLandPpp) + '</span></div>' +
             (val.gongsiMultApplied > 0 ? '<div class="dc-step-row"><span>⑤ 입지·공시지가 배수 보정 (' + val.gongsiMultApplied.toFixed(1) + '배)</span><span class="num" style="color:var(--brand-blue)">' + DC.fmtPpp(val.estLandPpp) + '</span></div>' : '') +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑥' : '⑤') + ' 대상 토지가치</span><span class="num">' + DC.fmtEokFull(val.estLandTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑦' : '⑥') + ' 현재 대상 건물 잔존가치</span><span class="num">' + DC.fmtEokFull(val.estBldgTotal) + '</span></div>' +
@@ -1015,8 +1156,8 @@
                   '<strong style="font-size:13px;color:var(--brand-navy)">' + (i + 1) + '. ' + DC.esc(pd.shortAddr) + '</strong>' +
                   '<span class="dc-chip num">가중치 ' + p.share.toFixed(1) + '%</span>' +
                 '</div>' +
-                '<div style="font-size:12px;color:var(--fc-label);margin-top:3px" class="num">거래 ' + DC.fmtEokFull(pd.p) + ' (' + DC.fmtPppShort(p.rawPpp) + ') · 거리 ' + Math.round(p.item.dist) + 'm</div>' +
-                '<div style="font-size:11.5px;color:var(--muted);margin-top:2px" class="num">시점보정 ' + ((p.timeAdj - 1) * 100 >= 0 ? '+' : '') + ((p.timeAdj - 1) * 100).toFixed(1) + '% · 규모보정 ' + ((p.sizeAdj - 1) * 100 >= 0 ? '+' : '') + ((p.sizeAdj - 1) * 100).toFixed(1) + '% → <strong style="color:var(--brand-blue)">보정 후 ' + DC.fmtPpp(p.adjPpp) + '</strong></div>' +
+                '<div style="font-size:12px;color:var(--fc-label);margin-top:3px" class="num">거래 ' + DC.fmtEokFull(pd.p) + (p.bldgShare > 0 ? ' · 건물분 ' + p.bldgShare.toFixed(0) + '%' : '') + ' · 거리 ' + Math.round(p.item.dist) + 'm</div>' +
+                '<div style="font-size:11.5px;color:var(--muted);margin-top:2px" class="num">시점수정 ' + (p.timePct >= 0 ? '+' : '') + p.timePct.toFixed(1) + '% <span style="font-size:10.5px">(' + DC.esc(p.timeLabel) + ')</span> · 규모보정 ' + ((p.sizeAdj - 1) * 100 >= 0 ? '+' : '') + ((p.sizeAdj - 1) * 100).toFixed(1) + '% → <strong style="color:var(--brand-blue)">보정 후 ' + DC.fmtPpp(p.adjPpp) + '</strong></div>' +
               '</div>';
             }).join("") +
           '</div>';
@@ -1054,6 +1195,7 @@
               '<div style="font-size:11.5px;line-height:1.5;color:#e2f0e8">' +
                 '<div><b>검토 조건</b></div>' +
                 '<div>산정 반영: ' + valR.picks.length + '건 · 반경 ' + S.dcRadiusM + 'm · 최근 ' + S.dcYears + '년</div>' +
+                '<div>시점수정: ' + (valR.timeLatest ? valR.timeRegion + ' 지가변동률 (기준 ' + valR.timeLatest.slice(0, 4) + '.' + valR.timeLatest.slice(4) + ')' : '미적용') + '</div>' +
                 '<div>보정 토지단가: ' + DC.fmtPpp(valR.estLandPpp) + (valR.hasArea ? ' × ' + DC.fmtArea(d.la) : ' (대지면적 입력 전)') + '</div>' +
                 '<div>+ 건물 잔존가치: ' + (valR.hasArea ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</div>' +
                 '<div style="text-align:right;font-size:10.5px;color:#a8bdb3;margin-top:6px">by 신한투자증권 김준환</div>' +
@@ -1098,6 +1240,14 @@
               '<div class="rep-land-row"><span>용도지역 · 지구</span><strong>' + DC.esc(d.landUse || '조회 중 또는 확인 필요') + '</strong></div>' +
               '<div class="rep-land-row"><span>지목 / 대지면적</span><strong class="num">' + DC.esc(d.jimok || '대') + ' / ' + DC.fmtArea(d.la) + '</strong></div>' +
               '<div class="rep-land-row"><span>출처</span><strong>국토교통부 VWorld 공간정보</strong></div>' +
+              (function () {
+                var zg = zoneGuide(d.landUse);
+                if (!zg) return '';
+                return '<div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);font-size:10.5px;line-height:1.6;font-weight:500;color:var(--muted)">' +
+                  '<div><span style="color:var(--brand-navy)">건축 가능 용도</span> ' + DC.esc(zg.use) + '</div>' +
+                  '<div><span style="color:var(--brand-navy)">건폐율</span> ' + zg.bc + ' 이하 · <span style="color:var(--brand-navy)">용적률</span> ' + zg.far + ' <span>(법정 상한 · 조례로 조정)</span></div>' +
+                '</div>';
+              })() +
             '</div>' +
           '</div>' +
 
@@ -1106,28 +1256,34 @@
               '<div class="rep-sec-title"><span>가격 산정 근거 (산식)</span></div>' +
               '<table class="rep-tbl rep-avoid-break">' +
                 '<tr><th>항목</th><th style="text-align:right">금액 / 단가</th><th>산출 설명</th></tr>' +
-                '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>거리 가중치 및 시점·규모 보정 평균</td></tr>' +
+                '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 기준 · 거리 가중 · 시점수정(' + (valR.timeLatest ? valR.timeRegion + ' 지가변동률' : '미적용') + ')·규모보정 평균</td></tr>' +
                 (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') × ' + valR.gongsiMultApplied.toFixed(1) + '배 입지 프리미엄 하한 반영</td></tr>' : '') +
                 '<tr><td>× 대상 대지면적</td><td class="num" style="text-align:right">' + DC.fmtArea(d.la) + '</td><td>공부상 대지면적</td></tr>' +
                 '<tr><td>= 대상 토지가치</td><td class="num" style="text-align:right"><b>' + DC.fmtEokFull(valR.estLandTotal) + '</b></td><td>토지 단가 × 대지면적</td></tr>' +
-                '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.estBldgTotal) + '</td><td>연면적 기준 잔존 연한 감가 반영</td></tr>' +
+                '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.estBldgTotal) + '</td><td>신축단가 ' + (valR.bUnitWon / 10000).toFixed(0) + '만원/㎡ × 연면적 × 잔가율 ' + Math.round(valR.bResidRatio * 100) + '% (경과 ' + valR.bAge + '년/내용연수 ' + valR.bLife + '년)</td></tr>' +
                 '<tr style="background:#f2f8f4;font-size:12.5px"><td><b>최종 비준 예상가격</b></td><td class="num" style="text-align:right"><b style="color:var(--brand-blue)">' + DC.fmtEokFull(valR.totalEst) + '</b></td><td><b>토지가치 + 건물가치</b></td></tr>' +
               '</table>' +
               '<div class="rep-sec-title" style="margin-top:16px"><span>선택 비교사례 상세 및 보정내역</span></div>' +
               '<table class="rep-tbl rep-avoid-break">' +
-                '<tr><th>#</th><th>소재지</th><th style="text-align:right">거래금액</th><th style="text-align:right">토지평단가</th><th style="text-align:right">보정 후 단가</th><th style="text-align:right">거리</th></tr>' +
+                '<tr><th>#</th><th>소재지 (계약일)</th><th style="text-align:right">거래금액<br>건물분</th><th style="text-align:right">순수토지<br>평단가</th><th style="text-align:right">시점수정</th><th style="text-align:right">보정 후</th><th style="text-align:right">거리</th></tr>' +
                 valR.picks.map(function (p, i) {
                   var pd = p.item.deal;
                   return '<tr class="is-pick">' +
                     '<td class="num">' + (i + 1) + '</td>' +
-                    '<td>' + DC.esc(pd.shortAddr) + ' (' + pd.d + ')</td>' +
-                    '<td class="num" style="text-align:right">' + DC.fmtEok(pd.p) + '</td>' +
+                    '<td>' + DC.esc(pd.shortAddr) + ' <span style="font-size:10px;color:var(--muted)">' + pd.d + '</span></td>' +
+                    '<td class="num" style="text-align:right">' + DC.fmtEok(pd.p) +
+                      '<div style="font-size:10px;color:var(--muted)">' + (p.bldgShare > 0 ? '건물 -' + p.bldgShare.toFixed(0) + '%' : '-') + '</div></td>' +
                     '<td class="num" style="text-align:right">' + DC.fmtPppShort(p.rawPpp) + '</td>' +
+                    '<td class="num" style="text-align:right">' + (p.timePct >= 0 ? '+' : '') + p.timePct.toFixed(1) + '%</td>' +
                     '<td class="num" style="text-align:right"><b>' + DC.fmtPppShort(p.adjPpp) + '</b></td>' +
                     '<td class="num" style="text-align:right">' + Math.round(p.item.dist) + 'm</td>' +
                   '</tr>';
                 }).join("") +
               '</table>' +
+              '<div style="margin-top:6px;font-size:10px;color:var(--muted);line-height:1.5;font-weight:500">' +
+                '※ 시점수정: 한국부동산원 시·도 지가변동률(2022.01~' + (valR.timeLatest ? valR.timeLatest.slice(0, 4) + '.' + valR.timeLatest.slice(4) : '2026.10') + ') 누적지수로 계약시점→평가기준일 보정. ' +
+                '건물분: 신축단가 × 연면적 × 정액법 잔가율(경제적 내용연수 45년·잔존율 하한 10%, 공장·창고 35~40년)로 총매매가에서 분리.' +
+              '</div>' +
             '</div>' : '') +
 
           '<div class="rep-sec-title" style="margin-top:16px"><span>주변 주요 실거래 (반경 500m 내)</span></div>' +
@@ -1219,6 +1375,7 @@
 
   Promise.all([
     DC.loadData(),
+    loadLandIndex(),
     new Promise(function (res) { DC.loadNaverMaps(res); })
   ]).then(function () {
     DC.attachAutocomplete(DC.$("#ad-search-input"), DC.$("#ad-suggest"), navigateNewAddr);
