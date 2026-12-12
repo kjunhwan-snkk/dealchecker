@@ -255,6 +255,7 @@
 
   var CUSTOM_PARCEL_KEY = "dc_custom_parcels_v1";
   var VWORLD_LS_KEY = "dc_vworld_key_v1";
+  var DEFAULT_VWORLD_KEY = "7F2C87C8-D328-45AB-8FEE-5F46E457C8F9";
 
   function loadCustomParcels() {
     try { return JSON.parse(localStorage.getItem(CUSTOM_PARCEL_KEY) || "{}"); } catch (e) { return {}; }
@@ -265,7 +266,7 @@
     try { localStorage.setItem(CUSTOM_PARCEL_KEY, JSON.stringify(all)); } catch (e) {}
   }
   function getVworldKey() {
-    try { return (localStorage.getItem(VWORLD_LS_KEY) || "").trim(); } catch (e) { return ""; }
+    try { return (localStorage.getItem(VWORLD_LS_KEY) || DEFAULT_VWORLD_KEY).trim(); } catch (e) { return DEFAULT_VWORLD_KEY; }
   }
   function setVworldKey(k) {
     try { localStorage.setItem(VWORLD_LS_KEY, (k || "").trim()); } catch (e) {}
@@ -311,12 +312,15 @@
       var out = {
         lat: item.point ? parseFloat(item.point.y) : 0,
         lng: item.point ? parseFloat(item.point.x) : 0,
-        la: 0, ba: 0, yb: 0, gongsiPpp: 0, u: ""
+        la: 0, ba: 0, yb: 0, gongsiPpp: 0, gongsiYear: "", u: "", jimok: "", landUse: ""
       };
       var tasks = [
         jsonp("https://api.vworld.kr/ned/data/ladfrlList?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=1&pageNo=1").then(function (r) {
           var f = r && r.ladfrlVOList && r.ladfrlVOList.ladfrlVOList && r.ladfrlVOList.ladfrlVOList[0];
-          if (f && f.lndpclAr) out.la = parseFloat(f.lndpclAr) || 0;
+          if (f) {
+            if (f.lndpclAr) out.la = parseFloat(f.lndpclAr) || 0;
+            if (f.lndcgrCodeNm) out.jimok = f.lndcgrCodeNm;
+          }
         }).catch(function () {}),
         jsonp("https://api.vworld.kr/ned/data/getIndvdLandPriceAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=3&pageNo=1").then(function (r) {
           var arr = r && r.indvdLandPrices && r.indvdLandPrices.field;
@@ -324,6 +328,18 @@
             arr.sort(function (a, b) { return Number(b.stdrYear || 0) - Number(a.stdrYear || 0); });
             var wonSqm = parseFloat(arr[0].pblntfPclnd) || 0;
             if (wonSqm > 0) out.gongsiPpp = Math.round((wonSqm * DC.PY) / 10000);
+            if (arr[0].stdrYear) out.gongsiYear = String(arr[0].stdrYear);
+          }
+        }).catch(function () {}),
+        jsonp("https://api.vworld.kr/ned/data/getLandUseAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=10&pageNo=1").then(function (r) {
+          var arr = r && r.landUses && r.landUses.field;
+          if (Array.isArray(arr) && arr.length) {
+            var names = [];
+            arr.forEach(function (x) {
+              var nm = x.prposAreaDstrcCodeNm || "";
+              if (nm && names.indexOf(nm) < 0) names.push(nm);
+            });
+            out.landUse = names.slice(0, 4).join(", ");
           }
         }).catch(function () {}),
         jsonp("https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&attrFilter=PNU:=:" + pnu + "&format=json&size=5&page=1").then(function (r) {
@@ -337,7 +353,7 @@
         }).catch(function () {})
       ];
       await Promise.all(tasks);
-      if (out.la > 0 || out.gongsiPpp > 0 || out.ba > 0) return out;
+      if (out.la > 0 || out.gongsiPpp > 0 || out.ba > 0 || out.landUse) return out;
     } catch (e) {}
     return null;
   }
@@ -378,17 +394,21 @@
           lat: 37.5135, lng: 127.0185, p: 0, la: kp ? (kp.la || 0) : 0, ba: kp ? (kp.ba || 0) : 0, lppp: 0, bppp: 0, yb: kp ? (kp.yb || 0) : 0, k: "상업업무용", u: (kp && kp.u) ? kp.u : "실거래 DB 미등록 (공부 입력·조회 가능)", d: "-", gongsiPpp: kp ? (kp.gongsiPpp || 0) : 0
         };
       }
-      if (!cp && getVworldKey()) {
+      if ((!cp || !cp.landUse || !cp.gongsiPpp) && getVworldKey()) {
         fetchVworldForTarget(q).then(function (vw) {
           if (!vw) return;
-          if (vw.la > 0) S.targetDeal.la = vw.la;
-          if (vw.ba > 0) S.targetDeal.ba = vw.ba;
-          if (vw.yb > 0) S.targetDeal.yb = vw.yb;
-          if (vw.gongsiPpp > 0) S.targetDeal.gongsiPpp = vw.gongsiPpp;
-          if (vw.u) S.targetDeal.u = vw.u;
+          if (vw.la > 0 && !S.targetDeal.la) S.targetDeal.la = vw.la;
+          if (vw.ba > 0 && !S.targetDeal.ba) S.targetDeal.ba = vw.ba;
+          if (vw.yb > 0 && !S.targetDeal.yb) S.targetDeal.yb = vw.yb;
+          if (vw.gongsiPpp > 0 && !S.targetDeal.gongsiPpp) S.targetDeal.gongsiPpp = vw.gongsiPpp;
+          if (vw.gongsiYear) S.targetDeal.gongsiYear = vw.gongsiYear;
+          if (vw.u && (!S.targetDeal.u || S.targetDeal.u.indexOf("미등록") >= 0)) S.targetDeal.u = vw.u;
+          if (vw.jimok) S.targetDeal.jimok = vw.jimok;
+          if (vw.landUse) S.targetDeal.landUse = vw.landUse;
           saveCustomParcel(q, {
             la: S.targetDeal.la, ba: S.targetDeal.ba, yb: S.targetDeal.yb,
-            gongsiPpp: S.targetDeal.gongsiPpp, u: S.targetDeal.u, k: S.targetDeal.k
+            gongsiPpp: S.targetDeal.gongsiPpp, gongsiYear: S.targetDeal.gongsiYear,
+            u: S.targetDeal.u, k: S.targetDeal.k, jimok: S.targetDeal.jimok, landUse: S.targetDeal.landUse
           });
           renderPanel();
         });
@@ -1029,16 +1049,16 @@
               '<div style="font-size:10.5px;color:var(--muted);margin-top:6px">※ 네이버 지도 실측 좌표 · 반경 500m</div>' +
             '</div>' +
             '<div class="rep-loc-card">' +
-              '<div class="rep-loc-card-t">토지이용계획 (토지이음)</div>' +
+              '<div class="rep-loc-card-t">토지이용계획 (브이월드 · 토지이음)</div>' +
               '<div class="rep-loc-card-s">' + DC.esc(d.addr) + '</div>' +
-              '<div class="rep-land-row"><span>개별공시지가 (2026/01)</span><strong class="num">' +
-                (valR && valR.gongsiPpp > 0
-                  ? DC.fmtPpp(valR.gongsiPpp) + (d.la > 0 ? ' (계 ' + DC.fmtEokFull(valR.gongsiPpp * (d.la / DC.PY)) + ')' : '')
-                  : '토지이음 직접 조회 필요') +
+              '<div class="rep-land-row"><span>개별공시지가' + (d.gongsiYear ? ' (' + DC.esc(d.gongsiYear) + ')' : '') + '</span><strong class="num">' +
+                ((d.gongsiPpp || (valR && valR.gongsiPpp > 0))
+                  ? DC.fmtPpp(d.gongsiPpp || valR.gongsiPpp) + (d.la > 0 ? ' (계 ' + DC.fmtEokFull((d.gongsiPpp || valR.gongsiPpp) * (d.la / DC.PY)) + ')' : '')
+                  : '조회 중 또는 확인 필요') +
               '</strong></div>' +
-              '<div class="rep-land-row"><span>용도지역 (국토계획법)</span><strong>토지이음 정비 완료 후 자동 표시</strong></div>' +
-              '<div class="rep-land-row"><span>지목 / 대지면적</span><strong class="num">대 / ' + DC.fmtArea(d.la) + '</strong></div>' +
-              '<div class="rep-land-row"><span>토지이음(eum.go.kr)</span><strong>로그인 없이 열람 가능 (확인도면 참고)</strong></div>' +
+              '<div class="rep-land-row"><span>용도지역 · 지구</span><strong>' + DC.esc(d.landUse || '조회 중 또는 확인 필요') + '</strong></div>' +
+              '<div class="rep-land-row"><span>지목 / 대지면적</span><strong class="num">' + DC.esc(d.jimok || '대') + ' / ' + DC.fmtArea(d.la) + '</strong></div>' +
+              '<div class="rep-land-row"><span>출처</span><strong>국토교통부 VWorld 공간정보</strong></div>' +
             '</div>' +
           '</div>' +
 
