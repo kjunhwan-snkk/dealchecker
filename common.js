@@ -177,6 +177,73 @@
   };
 
   DC.reverseGeocode = function (lat, lng, cb) {
+    var vwKey = "7F2C87C8-D328-45AB-8FEE-5F46E457C8F9";
+    function vwJsonp(url, timeoutMs, onRes) {
+      var cbName = "_dcrg_" + Math.random().toString(36).slice(2);
+      var sc = document.createElement("script");
+      var finished = false;
+      var timer = setTimeout(function () {
+        if (finished) return;
+        finished = true; cleanup(); onRes(null);
+      }, timeoutMs || 3500);
+      function cleanup() {
+        clearTimeout(timer);
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      }
+      window[cbName] = function (res) {
+        if (finished) return;
+        finished = true; cleanup(); onRes(res);
+      };
+      sc.onerror = function () {
+        if (finished) return;
+        finished = true; cleanup(); onRes(null);
+      };
+      sc.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "callback=" + cbName;
+      (document.head || document.body).appendChild(sc);
+    }
+
+    function afterVworld() {
+      if (!window.naver || !naver.maps || !naver.maps.Service || !naver.maps.Service.reverseGeocode) {
+        fallbackNominatim(); return;
+      }
+      tryNaver();
+    }
+
+    var vwUrl = "https://api.vworld.kr/req/address?service=address&request=getAddress&version=2.0&crs=epsg:4326&point=" +
+      encodeURIComponent(lng + "," + lat) + "&format=json&type=both&zipcode=false&simple=false&key=" + encodeURIComponent(vwKey);
+    vwJsonp(vwUrl, 3500, function (res) {
+      var arr = res && res.response && res.response.status === "OK" && res.response.result;
+      if (Array.isArray(arr) && arr.length) {
+        var pItem = arr.find(function (x) { return x.type === "parcel"; });
+        var rItem = arr.find(function (x) { return x.type === "road"; });
+        var jibun = pItem && pItem.text ? pItem.text.trim() : "";
+        var road = rItem && rItem.text ? rItem.text.trim() : "";
+        if (jibun && /\d/.test(jibun)) {
+          DC.setGeo(jibun, lat, lng);
+          cb({ jibun: jibun, road: road, addr: jibun });
+          return;
+        }
+      }
+      var domain = location.hostname || "kjunhwan-snkk.github.io";
+      var cadUrl = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&key=" +
+        encodeURIComponent(vwKey) + "&domain=" + encodeURIComponent(domain) +
+        "&geomFilter=POINT(" + encodeURIComponent(lng + " " + lat) + ")&format=json&size=1&page=1";
+      vwJsonp(cadUrl, 3500, function (cRes) {
+        var feat = cRes && cRes.response && cRes.response.result && cRes.response.result.featureCollection &&
+          cRes.response.result.featureCollection.features && cRes.response.result.featureCollection.features[0];
+        var props = feat && feat.properties;
+        var addrText = props && (props.addr || "");
+        if (addrText && /\d/.test(addrText)) {
+          DC.setGeo(addrText, lat, lng);
+          cb({ jibun: addrText, road: "", addr: addrText, pnu: props.pnu || "" });
+          return;
+        }
+        afterVworld();
+      });
+    });
+    return;
+
     function fallbackNominatim() {
       var done2 = false;
       var t2 = setTimeout(function () {
@@ -227,12 +294,10 @@
         });
     }
 
-    if (!window.naver || !naver.maps || !naver.maps.Service || !naver.maps.Service.reverseGeocode) {
-      fallbackNominatim(); return;
-    }
-    var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; fallbackNominatim(); } }, 3000);
-    try {
+    function tryNaver() {
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; fallbackNominatim(); } }, 3000);
+      try {
       naver.maps.Service.reverseGeocode({
         coords: new naver.maps.LatLng(lat, lng),
         orders: [
@@ -272,8 +337,9 @@
           fallbackNominatim();
         }
       });
-    } catch (e) {
-      if (!done) { done = true; clearTimeout(t); fallbackNominatim(); }
+      } catch (e) {
+        if (!done) { done = true; clearTimeout(t); fallbackNominatim(); }
+      }
     }
   };
 

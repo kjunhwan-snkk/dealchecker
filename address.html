@@ -218,7 +218,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612121345"></script>
+<script src="common.js?v=202612121422"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -435,14 +435,34 @@
     if (!vKey) return null;
     var domain = location.hostname || "kjunhwan-snkk.github.io";
     try {
-      var sUrl = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=1&page=1&type=address&category=parcel&format=json&errorFormat=json&key=" + encodeURIComponent(vKey) + "&query=" + encodeURIComponent(addr);
-      var sRes = await jsonp(sUrl);
-      var item = sRes && sRes.response && sRes.response.result && sRes.response.result.items && sRes.response.result.items[0];
-      if (!item || !item.id) return null;
-      var pnu = item.id;
+      var pnu = "";
+      var lat0 = 0, lng0 = 0;
+      if (!/\d/.test(addr || "")) {
+        if (S.lat && S.lng) {
+          var cUrl = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&geomFilter=POINT(" + encodeURIComponent(S.lng + " " + S.lat) + ")&format=json&size=1&page=1";
+          var cRes = await jsonp(cUrl);
+          var feat = cRes && cRes.response && cRes.response.result && cRes.response.result.featureCollection && cRes.response.result.featureCollection.features && cRes.response.result.featureCollection.features[0];
+          if (feat && feat.properties && feat.properties.pnu) {
+            pnu = feat.properties.pnu;
+            lat0 = S.lat; lng0 = S.lng;
+            if (feat.properties.addr && /\d/.test(feat.properties.addr)) {
+              S.addr = feat.properties.addr;
+            }
+          }
+        }
+        if (!pnu) return null;
+      } else {
+        var sUrl = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=1&page=1&type=address&category=parcel&format=json&errorFormat=json&key=" + encodeURIComponent(vKey) + "&query=" + encodeURIComponent(addr);
+        var sRes = await jsonp(sUrl);
+        var item = sRes && sRes.response && sRes.response.result && sRes.response.result.items && sRes.response.result.items[0];
+        if (!item || !item.id) return null;
+        pnu = item.id;
+        lat0 = item.point ? parseFloat(item.point.y) : 0;
+        lng0 = item.point ? parseFloat(item.point.x) : 0;
+      }
       var out = {
-        lat: item.point ? parseFloat(item.point.y) : 0,
-        lng: item.point ? parseFloat(item.point.x) : 0,
+        lat: lat0,
+        lng: lng0,
         la: 0, ba: 0, yb: 0, gongsiPpp: 0, gongsiYear: "", u: "", jimok: "", landUse: "", fl: ""
       };
       var bldgUrl = (out.lng && out.lat)
