@@ -168,7 +168,7 @@ def scan_bun_range(hub: BldgHub, dong_code: str, san: bool, lo: int, hi: int):
     plat = "1" if san else "0"
     total, first = hub.page(sigungu, bjdong, plat, 1)
     if total <= 0 or not first:
-        return []
+        return [], False
     pages = (total + RESOLVE_ROWS - 1) // RESOLVE_ROWS
     left, right = 1, pages
     while left < right:
@@ -179,7 +179,11 @@ def scan_bun_range(hub: BldgHub, dong_code: str, san: bool, lo: int, hi: int):
         else:
             right = mid
     out, scanned, p = [], 0, left
-    while p <= pages and scanned < RESOLVE_MAX_SCAN_PAGES:
+    truncated = False
+    while p <= pages:
+        if scanned >= RESOLVE_MAX_SCAN_PAGES:
+            truncated = True
+            break
         _, it = hub.page(sigungu, bjdong, plat, p)
         scanned += 1
         if not it:
@@ -195,7 +199,7 @@ def scan_bun_range(hub: BldgHub, dong_code: str, san: bool, lo: int, hi: int):
         if stop:
             break
         p += 1
-    return out
+    return out, truncated
 
 
 def pick_parcel(items, la: float, ba: float, yb: int):
@@ -290,9 +294,12 @@ def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None):
     def work(task):
         san, lo, hi = task["mask"]
         try:
-            items = scan_bun_range(hub, task["dong_code"], san, lo, hi)
+            items, truncated = scan_bun_range(hub, task["dong_code"], san, lo, hi)
         except Exception as e:  # noqa: BLE001 - 한 건 실패가 전체 업데이트를 막지 않게
             return dict(task, state="error", err=str(e))
+        if truncated:
+            # 범위가 스캔 상한을 넘으면 부분 결과로 1:1 판정하지 않는다(오탐 방지)
+            return dict(task, state="multi", n=2)
         parcel, n = pick_parcel(items, task["la"], task["ba"], task["yb"])
         if parcel:
             return dict(task, state="hit", parcel=parcel)
