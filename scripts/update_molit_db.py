@@ -203,7 +203,16 @@ def scan_bun_range(hub: BldgHub, dong_code: str, san: bool, lo: int, hi: int):
 
 
 def pick_parcel(items, la: float, ba: float, yb: int):
-    """검증된 역추적 규칙으로 후보를 추린다. 1필지로 유일할 때만 ((bun, ji), 1)을 돌려준다."""
+    """검증된 역추적 규칙으로 후보를 추린다. 1필지로 유일할 때만 ((bun, ji), 1)을 돌려준다.
+
+    조건(모두 필수):
+    - |연면적(totArea) − 거래 연면적| ≤ 5㎡ (거래 연면적이 있을 때)
+    - |사용승인연도 − 건축년도| ≤ 1 (양쪽 값이 있을 때)
+    - |대지면적(platArea) − 거래 대지면적| ≤ 5㎡ (거래 대지면적(la)과 표제부 platArea가
+      모두 0보다 클 때). 크게 어긋나면 연면적만 같은 다른 필지일 수 있으므로
+      추측으로 1:1 확정하지 않고 마스킹 상태로 남긴다.
+    - platArea가 0인 구형 대장은 대지면적 비교가 불가능하므로 연면적·준공연도만으로 판정.
+    """
     cand = []
     for x in items:
         if ba and abs(_area(x.get("totArea")) - ba) > 5.0:
@@ -211,12 +220,10 @@ def pick_parcel(items, la: float, ba: float, yb: int):
         iyb = str(x.get("useAprDay") or "")[:4]
         if yb and iyb.isdigit() and abs(int(iyb) - yb) > 1:
             continue
+        plat = _area(x.get("platArea"))
+        if la and plat > 0 and abs(plat - la) > 5.0:
+            continue  # 대지면적이 5㎡ 초과로 다르면 다른 필지로 본다(1:1 확정 금지)
         cand.append(x)
-    if len(cand) > 1 and la:
-        tight = [x for x in cand
-                 if _area(x.get("platArea")) > 0 and abs(_area(x.get("platArea")) - la) <= 5.0]
-        if tight:
-            cand = tight
     parcels = {}
     for x in cand:
         parcels.setdefault((str(x.get("bun") or ""), str(x.get("ji") or "")), []).append(x)
