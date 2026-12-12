@@ -54,9 +54,9 @@
   USE_LIST.forEach(function (u) { USE_RATE[u.k] = u.rate; });
 
   var CORE_TYPES = {
-    simple: { label: "간소형 · WC 층내", factor: 0.035, min: 32, name: "계단 1 · EV 1" },
-    normal: { label: "일반형 · 공용 WC", factor: 0.055, min: 48, name: "계단 2 · EV 2 · WC" },
-    large: { label: "확장형 · WC·EV 확대", factor: 0.075, min: 66, name: "계단 2 · EV 3 · WC" }
+    simple: { label: "간소형 · WC 층내", factor: 0.035, min: 24, name: "계단 1 · EV 1" },
+    normal: { label: "일반형 · 공용 WC", factor: 0.055, min: 36, name: "계단 2 · EV 2 · WC" },
+    large: { label: "확장형 · WC·EV 확대", factor: 0.075, min: 54, name: "계단 2 · EV 3 · WC" }
   };
 
   var S = {
