@@ -229,6 +229,46 @@
     });
     return Math.max(0, a);
   }
+  function biggestRing(mp) {
+    var best = null, bestA = 0;
+    (mp || []).forEach(function (poly) {
+      var r = poly && poly[0];
+      if (!r || r.length < 3) return;
+      var a = Math.abs(ringArea(r));
+      if (a > bestA) { bestA = a; best = r; }
+    });
+    return best;
+  }
+
+  // 대지 경계 안에 들어오는 건축 바닥: 중심 배율 후 대지와 교집합으로 보정
+  var FOOT_CACHE = {};
+  function footprintPoly(poly, targetArea) {
+    var key = Math.round(targetArea);
+    if (FOOT_CACHE[key]) return FOOT_CACHE[key];
+    var base = areaOf(poly);
+    if (!base || targetArea <= 0) return poly;
+    var f = Math.sqrt(targetArea / base);
+    var scale = Math.min(0.995, f);
+    var best = null, bestA = 0;
+    for (var i = 0; i < 24; i++) {
+      var cand = scalePoly(poly, scale);
+      var clipped = cand;
+      if (window.polygonClipping) {
+        try {
+          var res = window.polygonClipping.intersection([poly], [cand]);
+          var r = biggestRing(res);
+          if (r) clipped = r;
+        } catch (e) {}
+      }
+      var a = areaOf(clipped);
+      if (a > bestA) { bestA = a; best = clipped; }
+      if (a >= targetArea * 0.98) break;
+      scale = Math.min(0.995, scale * 1.02);
+    }
+    if (!best) best = scalePoly(poly, Math.min(0.995, f));
+    FOOT_CACHE[key] = best;
+    return best;
+  }
 
   /* ---------------- 조회 ---------------- */
   function lookupPnu(addr, lat, lng) {
@@ -351,6 +391,7 @@
   }
 
   function loadDistricts() {
+    FOOT_CACHE = {};
     var lat0 = S.ring[0][1], lng0 = S.ring[0][0];
     S.localPoly = project(S.ring, lat0, lng0);
     var b = bbox(S.ring);
@@ -478,6 +519,7 @@
     for (var f = 1; f <= floors; f++) {
       floorAreas.push(f <= lowF ? foot : upperF);
     }
+    out.floorPolys = floorAreas.map(function (a) { return footprintPoly(S.localPoly, a); });
     var farArea = floorAreas.reduce(function (s, x) { return s + x; }, 0);
     var far = A > 0 ? farArea / A * 100 : 0;
 
@@ -522,7 +564,8 @@
     }
     need = Math.ceil(need);
 
-    var park = parkingPlan(foot > 0 ? scalePoly(S.localPoly, Math.sqrt(foot / A) * 0.985) : S.localPoly);
+    var park = parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly);
+    out.footPoly = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
     var groundStalls = park.stalls.length;
     var underSpace = p.basement * baseFloorArea * 0.9;
     var underCap = Math.floor(underSpace / (p.parkMode === "machine" ? 24 : 40));
@@ -598,8 +641,10 @@
         if (cursor + w > e.len - set) break;
         var sx = e.a[0] + dx * (cursor + w / 2) + nx * (set + depth / 2);
         var sy = e.a[1] + dy * (cursor + w / 2) + ny * (set + depth / 2);
-        if (!pointInPoly([sx, sy], poly)) { cursor += w; continue; }
-        if (footprint && pointInPoly([sx, sy], footprint)) { cursor += w; continue; }
+        var p0 = [sx - nx * 2.2, sy - ny * 2.2];
+        var p1 = [sx + nx * 2.2, sy + ny * 2.2];
+        if (!pointInPoly(p0, poly) || !pointInPoly(p1, poly)) { cursor += w; continue; }
+        if (footprint && (pointInPoly([sx, sy], footprint) || pointInPoly(p0, footprint) || pointInPoly(p1, footprint))) { cursor += w; continue; }
         var st = {
           n: num++, x: sx, y: sy, w: w, d: depth,
           ang: Math.atan2(dy, dx) * 180 / Math.PI,
@@ -1075,8 +1120,7 @@
     // 건축 바닥 (선택 층)
     var fIdx = clamp(S.floor, 1, S.params.floors) - 1;
     var fArea = M.floorAreas[fIdx] || M.foot;
-    var fRatio = Math.sqrt(fArea / Math.max(1, M.A)) * 0.985;
-    var footPoly = scalePoly(poly, fRatio);
+    var footPoly = (M.floorPolys && M.floorPolys[fIdx]) || M.footPoly || scalePoly(poly, 0.7);
     out.push('<path d="' + pathOf(footPoly) + '" fill="rgba(207,224,213,0.55)" stroke="#e8f2ec" stroke-width="1.6"/>');
 
     // 코어
@@ -1132,9 +1176,7 @@
       '<text x="' + (barPx / 2) + '" y="-6" fill="#cfe6da" font-size="9" text-anchor="middle">' + barM + 'm</text></g>');
 
     if (!parking) {
-      // 층 라벨
-      out.push('<text x="18" y="26" fill="#e6f2ec" font-size="16" font-weight="800">' + (fIdx + 1) + 'F</text>');
-      out.push('<text x="18" y="42" fill="#9fbcaa" font-size="10.5">' + n0(fArea) + '㎡ · ' + n1(pyeong(fArea)) + '평 · 전용(추정) ' + n0(Math.max(0, fArea - M.core)) + '㎡</text>');
+      // 배지와 중복되지 않도록 도면 안 라벨은 생략
     }
     svg.innerHTML = out.join("");
   }
@@ -1286,8 +1328,7 @@
     for (var i = 1; i <= p.floors; i++) {
       var fh = i === 1 ? p.f1Height : p.floorHeight;
       var fArea = M.floorAreas[i - 1] || M.foot;
-      var ratio = Math.sqrt(fArea / Math.max(1, M.A)) * 0.985;
-      var fp = scalePoly(poly, ratio);
+      var fp = (M.floorPolys && M.floorPolys[i - 1]) || scalePoly(poly, Math.sqrt(fArea / Math.max(1, M.A)) * 0.985);
       var geo = new THREE.ExtrudeGeometry(shapeOf(fp), { depth: fh - 0.18, bevelEnabled: false });
       geo.rotateX(Math.PI / 2);
       var isSel = i === S.floor;
@@ -1309,7 +1350,7 @@
     }
 
     // 코어
-    var corePoly = coreRectOf(scalePoly(poly, Math.sqrt(M.floorAreas[0] / Math.max(1, M.A)) * 0.985), M.core);
+    var corePoly = coreRectOf((M.floorPolys && M.floorPolys[0]) || M.footPoly || poly, M.core);
     if (corePoly) {
       var cb = bbox(corePoly);
       var cw = cb[2] - cb[0], cd = cb[3] - cb[1];
