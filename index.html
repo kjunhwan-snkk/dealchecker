@@ -82,13 +82,14 @@
   .feat-go { font-size: 12px; font-weight: 700; color: var(--brand-blue); }
 
   @media (max-width: 640px) {
-    .home-hero { padding: 20px 16px; }
-    .home-hero h1 { font-size: 19px; }
+    .home-hero { padding: 18px 14px; }
+    .home-hero h1 { font-size: 17.5px; white-space: nowrap; }
+    .sec-head h2 { font-size: 15.5px; white-space: nowrap; }
     .feat-card { padding: 11px 9px; border-radius: 11px; gap: 6px; }
     .feat-icon { width: 28px; height: 28px; border-radius: 8px; }
     .feat-icon svg { width: 15px; height: 15px; }
-    .feat-card h3 { font-size: 12.5px; margin-top: 5px; }
-    .feat-card p { font-size: 10.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .feat-card h3 { font-size: 11.5px; margin-top: 5px; white-space: nowrap; }
+    .feat-card p { font-size: 10.5px; font-weight: 300; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .feat-go { font-size: 10.5px; }
   }
 
@@ -147,7 +148,7 @@
         <div class="feat-icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
         </div>
-        <h3>주변 사례 가격검토</h3>
+        <h3>주변 가격검토</h3>
         <p>대상지 주변 유사 거래 사례를 비교·보정해 비준가격과 리포트를 산출합니다.</p>
       </div>
       <span class="feat-go">가격검토 →</span>
@@ -165,7 +166,7 @@
   </section>
 
   <div class="sec-head">
-    <h2>최근 신고된 주요 실거래 (10억 이상)</h2>
+    <h2>최근 주요 실거래</h2>
     <a href="transactions.html">실거래 전체 보기 →</a>
   </div>
   <section class="grid-3" id="recent-deals">
@@ -180,7 +181,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
       <div>
         <span style="font-size:12px;color:#cce3d6;font-weight:600" id="mkt-period">최근 집계 기준</span>
-        <h3 style="font-size:19px;font-weight:800;margin-top:2px">수도권 상업·업무용 부동산 (10억+)</h3>
+        <h3 style="font-size:19px;font-weight:700;margin-top:2px">수도권 상업·업무용 부동산</h3>
       </div>
       <a href="stats.html" class="dc-btn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">상세 통계 →</a>
     </div>
@@ -188,7 +189,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121345"></script>
+<script src="common.js?v=202612121400"></script>
 <script>
 (function () {
   DC.renderNav("home");
@@ -216,7 +217,9 @@
   DC.loadData().then(function () {
     DC.attachAutocomplete(input, suggest, goAddress);
 
-    var top6 = DC.deals.slice(0, 6);
+    var top6 = DC.deals.filter(function (d) {
+      return d.sido === "서울" && d.pn && d.jb && String(d.jb).indexOf("*") === -1;
+    }).slice(0, 6);
     var container = DC.$("#recent-deals");
     container.innerHTML = top6.map(function (d) {
       return DC.renderDealCard(d, { hideSummaryLink: false });
