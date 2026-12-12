@@ -625,6 +625,18 @@
     if (S.basis === "district") return "지구단위계획 결정값 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%를 적용 중입니다. 기준·허용·상한 중 입력한 값이 우선합니다.";
     return basisLabel() + " 가중평균 " + n2(p.farBase) + "% / " + n2(p.bcrBase) + "%. 지구단위계획·정비구역·역세권 완화값이 있으면 직접 입력하세요.";
   }
+  function dguInside() {
+    var seen = {}, out = [];
+    (S.dgu || []).forEach(function (d) {
+      if (d.flag === "접함") return;
+      if (seen[d.name]) return;
+      seen[d.name] = 1; out.push(d);
+    });
+    return out;
+  }
+  function dguNear() {
+    return (S.dgu || []).some(function (d) { return d.flag === "접함"; });
+  }
   function floorUsesFor(key, n) {
     var u = MAIN_USE[key] || MAIN_USE.mixed;
     return u.uses(Math.max(1, n || 1));
@@ -1015,7 +1027,8 @@
     if (key !== "housing" && exclusive) out.push("제1·2종전용주거지역은 근린생활·업무·판매·숙박시설 건축이 원칙적으로 제한됩니다(일부 근생 예외). 용도지역 건축 가능 여부를 먼저 확인하세요.");
     if (key === "hotel" && has(/주거지역/)) out.push("숙박시설은 주거지역에서 원칙적으로 건축할 수 없습니다(관광숙박업 등 별도 요건).");
     if (has(/녹지지역|관리지역|농림지역|자연환경보전지역/)) out.push("녹지·관리지역은 건축 가능 용도와 규모가 크게 제한됩니다. 토지이용계획을 먼저 확인하세요.");
-    if (S.dgu && S.dgu.length) out.push("지구단위계획구역 지정 필지입니다. 기준·허용·상한 용적률과 건폐율을 [법규] 탭의 ‘지구단위 직접입력’에 넣어 확인하세요.");
+    if (S.dgu && dguInside().length) out.push("지구단위계획구역 지정 필지입니다. 기준·허용·상한 용적률과 건폐율을 [법규] 탭의 ‘지구단위 직접입력’에 넣어 확인하세요.");
+    else if (dguNear()) out.push("지구단위계획구역 경계에 접한(접함) 필지입니다. 구역 편입·저촉 여부와 건폐율·용적률을 토지이용계획에서 확인하세요.");
     return out;
   }
 
@@ -1024,9 +1037,10 @@
     if (!box) return;
     var list = useZoneWarnings();
     if (!S.ready) { box.hidden = true; box.innerHTML = ""; return; }
-    var dguHtml = (S.dgu && S.dgu.length)
-      ? '<span class="vs-flag">지구단위계획구역</span>' + S.dgu.map(function (d) { return '<span class="vs-flag">' + esc(d.name) + '</span>'; }).join("")
-      : '';
+    var di = dguInside();
+    var dguHtml = di.length
+      ? '<span class="vs-flag">지구단위계획구역 지정</span>'
+      : (dguNear() ? '<span class="vs-flag soft">지구단위계획구역 인접</span>' : '');
     var prof = profileOf();
     box.hidden = false;
     box.innerHTML =
@@ -1215,7 +1229,8 @@
 
     /* 법규 */
     var zl = zoneLimits();
-    var dguList = (S.dgu && S.dgu.length) ? S.dgu : (S.designations || []).filter(function (d) { return /지구단위계획/.test(d.name); });
+    var dguList = dguInside();
+    var dguNearOnly = !dguList.length && dguNear();
     var planFields = S.basis === "district" ? (
       '<div class="vs-row" style="margin-top:6px">' +
         '<div class="vs-field"><label>기준용적률 <span class="unit">%</span></label><input type="number" id="in-plan-base" step="1" value="' + (S.plan.base || "") + '" placeholder="예 350"></div>' +
@@ -1234,7 +1249,7 @@
           '<button type="button" data-v="legal" class="' + (S.basis === "legal" ? "on" : "") + '">국토법 법정 상한</button>' +
           '<button type="button" data-v="district" class="' + (S.basis === "district" ? "on" : "") + '">지구단위 직접입력</button>' +
         '</div>' +
-        (dguList.length ? '<div class="vs-dgu-line"><b>지구단위계획구역 지정 필지</b><span>' + dguList.map(function (d) { return esc(d.name); }).join(" · ") + '</span></div>' : '') +
+        (dguList.length ? '<div class="vs-dgu-line"><b>지구단위계획구역 지정 필지</b><span>' + dguList.map(function (d) { return esc(d.name) + ' · ' + esc(d.flag || "-") + ' · ' + esc(d.date || ""); }).join(" / ") + '</span></div>' : (dguNearOnly ? '<div class="vs-dgu-line"><b>지구단위계획구역 인접(접함)</b><span>필지가 구역 경계에 닿아 있습니다. 구역 편입 여부를 확인하세요.</span></div>' : '')) +
         planFields +
       '</div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>적용 상한</span><b id="lbl-applied">' + n2(p.farLimit) + '% / ' + n2(p.bcrLimit) + '%</b></div>' +
