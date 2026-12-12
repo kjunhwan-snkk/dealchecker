@@ -622,7 +622,7 @@
   function lawHintText() {
     var p = S.params;
     if (!p) return "";
-    if (S.basis === "district") return "지구단위계획 결정값 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%을 적용 중입니다. 기준·허용·상한 중 입력한 값이 우선합니다.";
+    if (S.basis === "district") return "지구단위계획 결정값 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%를 적용 중입니다. 기준·허용·상한 중 입력한 값이 우선합니다.";
     return basisLabel() + " 가중평균 " + n2(p.farBase) + "% / " + n2(p.bcrBase) + "%. 지구단위계획·정비구역·역세권 완화값이 있으면 직접 입력하세요.";
   }
   function floorUsesFor(key, n) {
@@ -1162,10 +1162,10 @@
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>지하 층수</span><b id="lbl-basement">' + p.basement + '층</b></div>' +
         '<input type="range" class="vs-range" id="in-basement" min="0" max="6" value="' + p.basement + '"></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>용적률 상한</span><b><span id="lbl-far">' + n2(p.farLimit) + '</span>%</b></div>' +
-        '<input type="range" class="vs-range" id="in-far" min="50" max="1500" step="0.5" value="' + p.farLimit + '">' +
+        '<input type="range" class="vs-range" id="in-far" min="50" max="1500" step="0.01" value="' + p.farLimit + '">' +
         '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 용도지역 상한의 면적 가중평균(' + n2(p.farBase) + '%)입니다. [법규] 탭에서 기준을 바꾸거나 직접 입력하세요.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>건폐율 상한</span><b><span id="lbl-bcr">' + n2(p.bcrLimit) + '</span>%</b></div>' +
-        '<input type="range" class="vs-range" id="in-bcr" min="10" max="90" step="0.5" value="' + p.bcrLimit + '">' +
+        '<input type="range" class="vs-range" id="in-bcr" min="10" max="90" step="0.01" value="' + p.bcrLimit + '">' +
         '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 상한 가중평균(' + n2(p.bcrBase) + '%)입니다.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>저층 넓게 쓰기</span></div>' +
         '<div class="vs-seg" data-seg="lowZone">' +
@@ -1173,10 +1173,10 @@
         '</div>' +
         '<div class="vs-ctl-hint">선택한 층까지 건폐율만큼 넓게(리테일 등) 쓰고, 그 위층은 아래 비율을 적용합니다.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>위층 바닥 비율</span><b id="lbl-upper">' + p.upperRatio + '%</b></div>' +
-        '<input type="range" class="vs-range" id="in-upper" min="40" max="100" step="5" value="' + p.upperRatio + '">' +
+        '<input type="range" class="vs-range" id="in-upper" min="40" max="100" step="1" value="' + p.upperRatio + '">' +
         '<div class="vs-ctl-hint">1층 바닥 대비 위층 면적입니다. 100%면 전 층 동일 면적입니다.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>지하 바닥 비율</span><b id="lbl-bratio">' + p.basementRatio + '%</b></div>' +
-        '<input type="range" class="vs-range" id="in-bratio" min="50" max="100" step="5" value="' + p.basementRatio + '">' +
+        '<input type="range" class="vs-range" id="in-bratio" min="50" max="100" step="1" value="' + p.basementRatio + '">' +
         '<div class="vs-ctl-hint">지하 층당 바닥면적을 대지면적 대비로 정합니다.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>빠른 비교</span></div>' +
         '<div class="vs-seg"><button type="button" data-preset="max">용적률 최대</button>' +
@@ -1429,7 +1429,7 @@
         p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
         var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
         var lh = $("#lbl-law-hint"); if (lh) lh.textContent = lawHintText();
-        setStatus("지구단위계획 기준 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%을 적용했습니다.", "ok");
+        setStatus("지구단위계획 기준 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%를 적용했습니다.", "ok");
         refreshLive();
       });
       el.addEventListener("change", function () { renderControls(); });
@@ -1976,7 +1976,7 @@
       ["", "공사 예비비", B.reserve, "공사비 × " + S.params.biz.reserve + "%"],
       ["금융", "대출 이자", B.interest || null, B.loan ? eok(B.loan) + " × " + S.params.biz.rate + "% × " + (S.params.biz.months / 12).toFixed(1) + "년" : "무차입"],
       ["총사업비", "총사업비", B.total, "비용 합계"],
-      ["매각", "예상 매각대금", B.sell || null, B.sell ? "직접 입력" : "미입력"],
+      ["매각", "예상 매각대금", B.sell || null, B.sell ? (S.params.biz.sellAuto ? "용도 기준 자동" : "직접 입력") : "미입력"],
       ["", "매각 비용", B.sellCost || null, B.sell ? "매각가 × " + S.params.biz.sellCost + "%" : "-"],
       ["손익", "예상 사업이익", B.profit, "세전"]
     ];
