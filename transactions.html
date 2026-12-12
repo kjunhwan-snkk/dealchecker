@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="실거래 지도 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202612121202" />
+<link rel="stylesheet" href="styles.css?v=202612121208" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -114,6 +114,29 @@
           <option value="500">500평+</option>
         </select>
       </div>
+      <div class="tx-filter-row3" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+        <select id="f-bldg-area" class="tx-sel" aria-label="건물 규모 선택">
+          <option value="0">건물규모(연면적) 전체</option>
+          <option value="50">연면적 50평+</option>
+          <option value="100">연면적 100평+</option>
+          <option value="200">연면적 200평+</option>
+          <option value="300">연면적 300평+</option>
+          <option value="500">연면적 500평+</option>
+          <option value="1000">연면적 1,000평+</option>
+        </select>
+        <select id="f-bldg-age" class="tx-sel" aria-label="건축 연도 선택">
+          <option value="all">건축연도(준공) 전체</option>
+          <option value="5">5년 이내 (신축)</option>
+          <option value="10">10년 이내</option>
+          <option value="20">20년 이내</option>
+          <option value="30">30년 이내</option>
+          <option value="30plus">30년 초과</option>
+          <option value="2020s">2020년 이후</option>
+          <option value="2010s">2010년대</option>
+          <option value="2000s">2000년대</option>
+          <option value="1990s">1990년대 이전</option>
+        </select>
+      </div>
     </div>
 
     <div class="tx-summary-bar">
@@ -142,13 +165,14 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121202"></script>
+<script src="common.js?v=202612121208"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
 
   var S = {
     sido: "서울", sg: "all", selectedYears: DC.makeYearSet(1), minEok: 10, kind: "all", minAreaPy: 0,
+    minBldgPy: 0, bldgAge: "all",
     unit: "total",
     cadastral: false, satellite: false, radiusOn: false,
     focus: null, selectedDeal: null
@@ -163,6 +187,7 @@
   function filteredDeals() {
     var minMan = S.minEok * 10000;
     var minSqm = S.minAreaPy * DC.PY;
+    var minBldgSqm = S.minBldgPy * DC.PY;
     return DC.deals.filter(function (d) {
       if (S.sido !== "수도권" && d.sido !== S.sido) return false;
       if (S.sg !== "all" && d.sg !== S.sg) return false;
@@ -171,6 +196,20 @@
       if (d.p < minMan) return false;
       if (S.kind !== "all" && d.k !== S.kind) return false;
       if (minSqm > 0 && (d.la || 0) < minSqm) return false;
+      if (minBldgSqm > 0 && (d.ba || 0) < minBldgSqm) return false;
+      if (S.bldgAge !== "all") {
+        if (!d.yb) return false;
+        var age = 2026 - d.yb;
+        if (S.bldgAge === "5" && age > 5) return false;
+        if (S.bldgAge === "10" && age > 10) return false;
+        if (S.bldgAge === "20" && age > 20) return false;
+        if (S.bldgAge === "30" && age > 30) return false;
+        if (S.bldgAge === "30plus" && age <= 30) return false;
+        if (S.bldgAge === "2020s" && d.yb < 2020) return false;
+        if (S.bldgAge === "2010s" && (d.yb < 2010 || d.yb >= 2020)) return false;
+        if (S.bldgAge === "2000s" && (d.yb < 2000 || d.yb >= 2010)) return false;
+        if (S.bldgAge === "1990s" && d.yb >= 2000) return false;
+      }
       return true;
     });
   }
@@ -384,6 +423,8 @@
   DC.$("#f-price").addEventListener("change", function (e) { S.minEok = Number(e.target.value); render(); });
   DC.$("#f-kind").addEventListener("change", function (e) { S.kind = e.target.value; render(); });
   DC.$("#f-area").addEventListener("change", function (e) { S.minAreaPy = Number(e.target.value); render(); });
+  DC.$("#f-bldg-area").addEventListener("change", function (e) { S.minBldgPy = Number(e.target.value); render(); });
+  DC.$("#f-bldg-age").addEventListener("change", function (e) { S.bldgAge = e.target.value; render(); });
   DC.$("#btn-back-sgg").addEventListener("click", function () { S.sg = "all"; DC.$("#f-sg").value = "all"; render(); fitCurrentSgg(); });
 
   DC.$("#tx-list").addEventListener("click", function (e) {

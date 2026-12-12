@@ -435,9 +435,9 @@
           '<div class="dc-modal-cell"><span>매매가</span><strong class="num" style="color:var(--brand-navy);font-size:17px">' + fmtEokFull(d.p) + '</strong></div>' +
           '<div class="dc-modal-cell"><span>토지 면적</span><strong class="num">' + fmtArea(d.la) + '</strong></div>' +
           '<div class="dc-modal-cell"><span>토지 평단가</span><strong class="num" style="color:var(--brand-blue)">' + fmtPpp(d.lppp) + '</strong></div>' +
-          '<div class="dc-modal-cell"><span>연면적</span><strong class="num">' + fmtArea(d.ba) + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>건물 규모 (연면적)</span><strong class="num">' + (d.ba > 0 ? fmtArea(d.ba) : (d.k === '토지' ? '토지만 거래' : '-')) + '</strong></div>' +
           '<div class="dc-modal-cell"><span>건물 평단가</span><strong class="num" style="color:var(--brand-blue)">' + (d.ba > 0 ? fmtPpp(d.bppp) : '-') + '</strong></div>' +
-          '<div class="dc-modal-cell"><span>규모</span><strong>' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>건축 연도 (준공)</span><strong>' + (d.yb ? d.yb + '년 준공' + (d.yb <= 2026 ? ' (' + (2026 - d.yb) + '년차)' : '') : (d.k === '토지' ? '-' : '확인 필요')) + '</strong></div>' +
         '</div>' +
         '<div class="dc-modal-hist">' +
           '<h4>동일 필지 거래이력 (' + hist.length + '건)</h4>' +
@@ -484,9 +484,9 @@
         (d.u ? '<span class="dc-chip gray">' + esc(d.u) + '</span>' : '') +
       '</div>' +
       '<div class="deal-spec-grid">' +
-        '<span class="deal-spec-k">토지</span><span class="deal-spec-v num">' + fmtArea(d.la) + (d.lppp ? ' · 토지 평단가 <strong>' + fmtPpp(d.lppp) + '</strong>' : '') + '</span>' +
-        '<span class="deal-spec-k">연면적</span><span class="deal-spec-v num">' + (d.ba > 0 ? fmtArea(d.ba) + ' · 건물 평단가 <strong>' + fmtPpp(d.bppp) + '</strong>' : '-') + '</span>' +
-        '<span class="deal-spec-k">규모</span><span class="deal-spec-v">' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</span>' +
+        '<span class="deal-spec-k">토지</span><span class="deal-spec-v num">' + fmtArea(d.la) + (d.lppp ? ' · 평당 <strong>' + fmtPpp(d.lppp) + '</strong>' : '') + '</span>' +
+        '<span class="deal-spec-k">건물 규모</span><span class="deal-spec-v num">' + (d.ba > 0 ? fmtArea(d.ba) + (d.bppp ? ' · 평당 <strong>' + fmtPpp(d.bppp) + '</strong>' : '') : (d.k === '토지' ? '토지만 거래' : '-')) + '</span>' +
+        '<span class="deal-spec-k">건축 연도</span><span class="deal-spec-v">' + (d.yb ? d.yb + '년 준공' + (d.yb <= 2026 ? ' (' + (2026 - d.yb) + '년차)' : '') : (d.k === '토지' ? '-' : '준공연도 미상')) + '</span>' +
       '</div>' +
       (opts.hideSummaryLink ? '' :
         '<div class="deal-card-foot">' +
