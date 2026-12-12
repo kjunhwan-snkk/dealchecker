@@ -275,3 +275,10 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
   .vs-h1 { font-size: 16px; }
   .vs-biz-kpis { grid-template-columns: 1fr; }
 }
+@media (max-width: 520px) {
+  table.vs-table { min-width: 0; font-size: 10.5px; }
+  table.vs-table th, table.vs-table td { padding: 5px 4px; }
+  #vs-area-table table th:nth-child(5), #vs-area-table table td:nth-child(5),
+  #vs-area-table table th:nth-child(6), #vs-area-table table td:nth-child(6) { display: none; }
+  #vs-biz-table table td:last-child, #vs-biz-table table th:last-child { white-space: normal; font-size: 9.5px; }
+}
