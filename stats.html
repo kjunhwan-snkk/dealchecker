@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="시장분석 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612121110" />
+<link rel="stylesheet" href="styles.css?v=202612121202" />
 <style>
   .st-wrap { max-width: 1080px; margin: 0 auto; padding: 18px 14px 60px; }
   .st-top-controls {
@@ -115,6 +115,7 @@
       <button type="button" class="st-pill" data-y="2">최근 2년</button>
       <button type="button" class="st-pill" data-y="3">최근 3년</button>
       <button type="button" class="st-pill" data-y="5">최근 5년</button>
+      <button type="button" class="st-pill dc-yr-btn" id="st-year-btn">연도 선택 (2006~)</button>
     </div>
     <div class="st-pills" id="sido-pills">
       <button type="button" class="st-pill" data-sido="수도권">수도권</button>
@@ -179,12 +180,12 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121110"></script>
+<script src="common.js?v=202612121202"></script>
 <script>
 (function () {
   DC.renderNav("stats");
 
-  var S = { years: 1, sido: "서울", sg: "all", chartMetric: "cnt", rankSelectedSg: null };
+  var S = { years: 1, selectedYears: null, sido: "서울", sg: "all", chartMetric: "cnt", rankSelectedSg: null };
 
   function getCutoffs(years) {
     var latest = DC.deals.length ? DC.deals[0].d : "2026-12-01";
@@ -209,7 +210,10 @@
 
   function render() {
     var cut = getCutoffs(S.years);
-    DC.$("#st-period-lbl").textContent = cut.curStart + " ~ " + cut.curEnd + " (10억 원 이상)";
+    var isCustomYrs = !!S.selectedYears;
+    DC.$("#st-period-lbl").textContent = isCustomYrs
+      ? (DC.formatYearLabel(S.selectedYears) + " (10억 원 이상)")
+      : (cut.curStart + " ~ " + cut.curEnd + " (10억 원 이상)");
     var sgObj = S.sg !== "all" ? DC.sggMap[S.sg] : null;
     DC.$("#st-hero-title").textContent = (sgObj ? sgObj.name : S.sido) + " 상업용 부동산";
 
@@ -219,8 +223,12 @@
       return true;
     }
 
-    var cur = DC.deals.filter(function (d) { return matchRegion(d) && d.d >= cut.curStart; });
-    var prev = DC.deals.filter(function (d) { return matchRegion(d) && d.d >= cut.prevStart && d.d < cut.prevEnd; });
+    var cur = DC.deals.filter(function (d) {
+      if (!matchRegion(d)) return false;
+      if (isCustomYrs) return !!S.selectedYears[parseInt((d.d || "").slice(0, 4), 10)];
+      return d.d >= cut.curStart;
+    });
+    var prev = isCustomYrs ? [] : DC.deals.filter(function (d) { return matchRegion(d) && d.d >= cut.prevStart && d.d < cut.prevEnd; });
 
     var curSum = cur.reduce(function (s, d) { return s + d.p; }, 0);
     var prevSum = prev.reduce(function (s, d) { return s + d.p; }, 0);
@@ -376,12 +384,23 @@
     }).join("");
   }
 
-  DC.$$("#period-pills .st-pill").forEach(function (b) {
+  DC.$$("#period-pills .st-pill[data-y]").forEach(function (b) {
     b.onclick = function () {
       S.years = Number(b.getAttribute("data-y"));
+      S.selectedYears = null;
       DC.$$("#period-pills .st-pill").forEach(function (x) { x.classList.toggle("on", x === b); });
+      if (stYearCtl) stYearCtl.setSelected(DC.makeYearSet(S.years));
       render();
     };
+  });
+  var stYearCtl = DC.mountYearFilter(DC.$("#st-year-btn"), {
+    selected: DC.makeYearSet(1),
+    onApply: function (set) {
+      S.selectedYears = set;
+      DC.$$("#period-pills .st-pill[data-y]").forEach(function (x) { x.classList.remove("on"); });
+      DC.$("#st-year-btn").classList.add("on");
+      render();
+    }
   });
   DC.$$("#sido-pills .st-pill").forEach(function (b) {
     b.onclick = function () {

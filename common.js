@@ -536,5 +536,146 @@
     inputEl.addEventListener("blur", function () { setTimeout(function () { suggestEl.hidden = true; }, 160); });
   };
 
+  // ValueMap-style Year Filter (2006 ~ current year)
+  var curMaxYear = new Date().getFullYear();
+  if (curMaxYear < 2026) curMaxYear = 2026;
+  DC.ALL_YEARS = [];
+  for (var yr = curMaxYear; yr >= 2006; yr--) DC.ALL_YEARS.push(yr);
+
+  DC.makeYearSet = function (mode) {
+    var set = {};
+    if (mode === "all") {
+      DC.ALL_YEARS.forEach(function (y) { set[y] = true; });
+      return set;
+    }
+    var n = parseInt(mode, 10) || 1;
+    for (var i = 0; i < n && i < DC.ALL_YEARS.length; i++) set[DC.ALL_YEARS[i]] = true;
+    return set;
+  };
+
+  DC.formatYearLabel = function (set) {
+    var ys = DC.ALL_YEARS.filter(function (y) { return !!set[y]; });
+    if (!ys.length) return "연도 선택";
+    if (ys.length === DC.ALL_YEARS.length) return "전체 (2006~" + DC.ALL_YEARS[0] + ")";
+    if (ys.length === 1) return ys[0] + "년";
+    var minY = ys[ys.length - 1], maxY = ys[0];
+    var contiguous = (maxY - minY + 1) === ys.length;
+    if (contiguous && maxY === DC.ALL_YEARS[0]) return "최근 " + ys.length + "년 (" + minY + "~)";
+    if (contiguous) return minY + "~" + maxY + " (" + ys.length + "년)";
+    return ys[0] + "년 외 " + (ys.length - 1) + "개";
+  };
+
+  DC.mountYearFilter = function (btnEl, opts) {
+    if (!btnEl) return null;
+    var selected = Object.assign({}, opts.selected || DC.makeYearSet(1));
+    var popEl = null;
+
+    function updateBtn() {
+      btnEl.textContent = (opts.prefix || "") + DC.formatYearLabel(selected);
+    }
+    updateBtn();
+
+    function closePop() {
+      if (popEl) { popEl.remove(); popEl = null; }
+      document.removeEventListener("mousedown", onOutside);
+    }
+    function onOutside(e) {
+      if (popEl && !popEl.contains(e.target) && e.target !== btnEl && !btnEl.contains(e.target)) {
+        closePop();
+      }
+    }
+
+    function openPop() {
+      if (popEl) { closePop(); return; }
+      var draft = Object.assign({}, selected);
+      popEl = document.createElement("div");
+      popEl.className = "dc-yr-pop";
+
+      function renderPop() {
+        var cnt = DC.ALL_YEARS.filter(function (y) { return !!draft[y]; }).length;
+        popEl.innerHTML =
+          '<div class="dc-yr-pop-head">' +
+            '<strong>거래연도 선택 (2006~' + DC.ALL_YEARS[0] + ')</strong>' +
+            '<button type="button" class="dc-modal-close" id="dc-yr-x" style="width:26px;height:26px;font-size:15px">×</button>' +
+          '</div>' +
+          '<div class="dc-yr-pop-hint">연도를 클릭해 선택·해제하거나, 더블클릭으로 해당 연도만 바로 봅니다.</div>' +
+          '<div class="dc-yr-presets">' +
+            '<button type="button" class="dc-yr-preset" data-p="all">전체(2006~)</button>' +
+            '<button type="button" class="dc-yr-preset" data-p="1">최근 1년</button>' +
+            '<button type="button" class="dc-yr-preset" data-p="2">2년</button>' +
+            '<button type="button" class="dc-yr-preset" data-p="3">3년</button>' +
+            '<button type="button" class="dc-yr-preset" data-p="5">5년</button>' +
+            '<button type="button" class="dc-yr-preset" data-p="none">해제</button>' +
+          '</div>' +
+          '<div class="dc-yr-grid">' +
+            DC.ALL_YEARS.map(function (y) {
+              return '<button type="button" class="dc-yr-chip' + (draft[y] ? ' on' : '') + '" data-y="' + y + '">' + y + '</button>';
+            }).join("") +
+          '</div>' +
+          '<div class="dc-yr-foot">' +
+            '<span class="dc-yr-foot-cnt num">' + cnt + '개 연도 선택됨</span>' +
+            '<div style="display:flex;gap:6px">' +
+              '<button type="button" class="dc-btn" id="dc-yr-cancel" style="height:30px;padding:0 10px;font-size:12px">취소</button>' +
+              '<button type="button" class="dc-btn dc-btn-navy" id="dc-yr-apply" style="height:30px;padding:0 14px;font-size:12px">적용</button>' +
+            '</div>' +
+          '</div>';
+
+        $("#dc-yr-x", popEl).onclick = closePop;
+        $("#dc-yr-cancel", popEl).onclick = closePop;
+        $("#dc-yr-apply", popEl).onclick = function () {
+          var any = DC.ALL_YEARS.some(function (y) { return !!draft[y]; });
+          if (!any) { draft[DC.ALL_YEARS[0]] = true; }
+          selected = Object.assign({}, draft);
+          updateBtn();
+          closePop();
+          if (opts.onApply) opts.onApply(Object.assign({}, selected));
+        };
+        $$(".dc-yr-preset", popEl).forEach(function (b) {
+          b.onclick = function () {
+            var p = b.getAttribute("data-p");
+            draft = p === "none" ? {} : DC.makeYearSet(p);
+            renderPop();
+          };
+        });
+        $$(".dc-yr-chip", popEl).forEach(function (b) {
+          var y = parseInt(b.getAttribute("data-y"), 10);
+          b.onclick = function () {
+            if (draft[y]) delete draft[y]; else draft[y] = true;
+            renderPop();
+          };
+          b.ondblclick = function () {
+            draft = {}; draft[y] = true;
+            selected = Object.assign({}, draft);
+            updateBtn();
+            closePop();
+            if (opts.onApply) opts.onApply(Object.assign({}, selected));
+          };
+        });
+      }
+
+      renderPop();
+      document.body.appendChild(popEl);
+
+      var rect = btnEl.getBoundingClientRect();
+      var pw = popEl.offsetWidth || 336;
+      var ph = popEl.offsetHeight || 360;
+      var left = Math.min(rect.left, window.innerWidth - pw - 12);
+      if (left < 12) left = 12;
+      var top = rect.bottom + 6;
+      if (top + ph > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - ph - 6);
+      }
+      popEl.style.left = left + "px";
+      popEl.style.top = top + "px";
+      setTimeout(function () { document.addEventListener("mousedown", onOutside); }, 10);
+    }
+
+    btnEl.addEventListener("click", openPop);
+    return {
+      setSelected: function (newSet) { selected = Object.assign({}, newSet); updateBtn(); },
+      getSelected: function () { return Object.assign({}, selected); }
+    };
+  };
+
   window.DC = DC;
 })(window);
