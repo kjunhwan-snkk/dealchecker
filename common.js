@@ -165,6 +165,57 @@
     }
   };
 
+  DC.reverseGeocode = function (lat, lng, cb) {
+    if (!window.naver || !naver.maps || !naver.maps.Service || !naver.maps.Service.reverseGeocode) {
+      cb(null); return;
+    }
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; cb(null); } }, 5000);
+    try {
+      naver.maps.Service.reverseGeocode({
+        coords: new naver.maps.LatLng(lat, lng),
+        orders: [
+          naver.maps.Service.OrderType.ADDR,
+          naver.maps.Service.OrderType.ROAD_ADDR
+        ].join(",")
+      }, function (status, resp) {
+        if (done) return;
+        done = true; clearTimeout(t);
+        if (status !== naver.maps.Service.Status.OK || !resp || !resp.v2) {
+          cb(null); return;
+        }
+        var v2 = resp.v2;
+        var jibun = (v2.address && v2.address.jibunAddress) ? v2.address.jibunAddress.trim() : "";
+        var road = (v2.address && v2.address.roadAddress) ? v2.address.roadAddress.trim() : "";
+        if (!jibun && v2.results && v2.results.length) {
+          var r = v2.results.find(function (x) { return x.name === "addr"; }) || v2.results[0];
+          if (r && r.region) {
+            var parts = [
+              r.region.area1 && r.region.area1.name,
+              r.region.area2 && r.region.area2.name,
+              r.region.area3 && r.region.area3.name,
+              r.region.area4 && r.region.area4.name
+            ].filter(Boolean);
+            if (r.land && r.land.number1) {
+              var numStr = (r.land.type === "2" ? "산 " : "") + r.land.number1 + (r.land.number2 ? "-" + r.land.number2 : "");
+              parts.push(numStr);
+            }
+            jibun = parts.join(" ");
+          }
+        }
+        var addr = jibun || road;
+        if (addr) {
+          DC.setGeo(addr, lat, lng);
+          cb({ jibun: jibun, road: road, addr: addr });
+        } else {
+          cb(null);
+        }
+      });
+    } catch (e) {
+      if (!done) { done = true; clearTimeout(t); cb(null); }
+    }
+  };
+
   DC.loadNaverMaps = function (cb) {
     if (window.naver && window.naver.maps) { cb(); return; }
     window.navermap_authFailure = function () {

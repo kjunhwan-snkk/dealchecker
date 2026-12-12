@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="주소 요약 및 가격검토 · 실거래 분석 | 신한투자증권 김준환" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612120835" />
+<link rel="stylesheet" href="styles.css?v=202612121050" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -210,7 +210,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612120835"></script>
+<script src="common.js?v=202612121050"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -975,6 +975,43 @@
       });
       MAP.iw = new naver.maps.InfoWindow({ backgroundColor: "#fff", borderColor: "#d3e0d8", borderWidth: 1 });
       MAP.ready = true;
+      naver.maps.Event.addListener(MAP.map, "click", function (e) {
+        var lat = e.coord.lat(), lng = e.coord.lng();
+        MAP.iw.setContent(
+          '<div style="padding:10px 12px;min-width:190px;font-family:var(--font-sans)">' +
+            '<div style="font-size:12.5px;font-weight:700;color:#112b23">클릭한 위치 주소 확인 중...</div>' +
+          '</div>'
+        );
+        MAP.iw.open(MAP.map, e.coord);
+        DC.reverseGeocode(lat, lng, function (res) {
+          if (!res || !res.addr) {
+            MAP.iw.setContent(
+              '<div style="padding:10px 12px;min-width:190px;font-family:var(--font-sans)">' +
+                '<div style="font-size:12.5px;font-weight:700;color:#112b23">주소를 찾지 못했습니다</div>' +
+              '</div>'
+            );
+            return;
+          }
+          var cleanAddr = res.jibun || res.addr;
+          var shortTitle = cleanAddr.replace(/^(서울특별시|경기도|인천광역시)\s+/, "");
+          MAP.iw.setContent(
+            '<div style="padding:11px 13px;min-width:215px;font-family:var(--font-sans)">' +
+              '<div style="font-size:13px;font-weight:800;color:#112b23">' + DC.esc(shortTitle) + '</div>' +
+              (res.road && res.road !== cleanAddr ? '<div style="font-size:11.5px;color:#5d746a;margin-top:2px">' + DC.esc(res.road.replace(/^(서울특별시|경기도|인천광역시)\s+/, "")) + '</div>' : '') +
+              '<div style="display:flex;gap:6px;margin-top:9px">' +
+                '<button type="button" id="iw-close-here" style="flex:0.7;height:28px;border-radius:7px;border:1px solid #d3e0d8;background:#fff;color:#112b23;font-size:12px;font-weight:700;cursor:pointer">닫기</button>' +
+                '<button type="button" id="iw-review-here" style="flex:1.4;height:28px;border-radius:7px;background:#112b23;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer">이 주소 검토하기 →</button>' +
+              '</div>' +
+            '</div>'
+          );
+          setTimeout(function () {
+            var bClose = document.getElementById("iw-close-here");
+            var bRev = document.getElementById("iw-review-here");
+            if (bClose) bClose.onclick = function () { MAP.iw.close(); };
+            if (bRev) bRev.onclick = function () { MAP.iw.close(); navigateNewAddr(cleanAddr); };
+          }, 30);
+        });
+      });
     }
     resolveTarget().then(function () {
       if (MAP.ready) MAP.map.setCenter(new naver.maps.LatLng(S.targetLat, S.targetLng));
