@@ -392,7 +392,6 @@
           '</svg>' +
           '<span style="display:flex;flex-direction:column;justify-content:center;line-height:1">' +
             '<span class="dc-logo-title">실거래 분석</span>' +
-            '<span class="dc-logo-sub">신한투자증권 김준환</span>' +
           '</span>' +
         '</a>' +
         '<div class="dc-menu">' +
@@ -402,7 +401,7 @@
         '</div>' +
       '</div>' +
       '<div class="dc-nav-right">' +
-        '<span class="dc-badge-pill">수도권 10억+ 실거래 DB</span>' +
+        '<span class="dc-by-credit">BY 신한투자증권 김준환</span>' +
       '</div>';
   };
 
