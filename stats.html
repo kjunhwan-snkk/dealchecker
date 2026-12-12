@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="시장분석 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612121330" />
+<link rel="stylesheet" href="styles.css?v=202612121345" />
 <style>
   .st-wrap { max-width: 1080px; margin: 0 auto; padding: 18px 14px 60px; }
   .st-top-controls {
@@ -182,7 +182,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121330"></script>
+<script src="common.js?v=202612121345"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -294,7 +294,9 @@
     var maxReg = sggArr.slice().filter(function (g) { return g.med > 0; }).sort(function (a, b) { return b.med - a.med; })[0];
     DC.$("#st-summary").innerHTML =
       '<li><strong>시장 국면</strong><span>선택 기간 전체 거래는 <b>' + DC.num(cur.length) + '건</b>(' + DC.fmtEokFull(curSum) + ')입니다. 거래량은 직전 동일 기간 대비 ' + pctStr(cur.length, prev.length) + ', 중위 평당가는 ' + pctStr(curMed, prevMed) + ' 흐름입니다.</span></li>' +
-      '<li><strong>가격 확산도</strong><span>하위 지역 ' + sggArr.length + '곳 중 <b>' + upRegions + '곳(' + upPct + ')</b>에서 중위 평당가가 상승했습니다.</span></li>' +
+      (isCustomYrs
+        ? '<li><strong>가격 확산도</strong><span>연도 선택 모드에서는 전년 동일 기간 비교를 제공하지 않습니다. 기간 버튼(최근 1~10년)으로 보시면 지역별 전년비가 표시됩니다.</span></li>'
+        : '<li><strong>가격 확산도</strong><span>하위 지역 ' + sggArr.length + '곳 중 <b>' + upRegions + '곳(' + upPct + ')</b>에서 중위 평당가가 상승했습니다.</span></li>') +
       '<li><strong>지역 가격 분포</strong><span>' + (minReg && maxReg ? '하위 지역 중위 평당가는 최저 <b>' + minReg.name + '(' + DC.fmtPppShort(minReg.med) + ')</b>부터 최고 <b>' + maxReg.name + '(' + DC.fmtPppShort(maxReg.med) + ')</b>까지 분포합니다.' : '표본 부족') + '</span></li>';
 
     // Monthly chart for FULL selected period (1y/2y/3y/5y)
