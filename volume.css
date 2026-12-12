@@ -103,7 +103,7 @@
 }
 .vs-vtabs button.on { background: #e8f2ec; color: #112b23; }
 .vs-canvas-wrap { position: relative; height: 520px; }
-.vs-canvas-wrap > * { position: absolute; inset: 0; }
+.vs-canvas-wrap > #vs-map, .vs-canvas-wrap > #vs-svg, .vs-canvas-wrap > #vs-3d { position: absolute; inset: 0; }
 .vs-canvas-wrap svg { width: 100%; height: 100%; display: block; touch-action: none; }
 .vs-canvas-wrap canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; }
 #vs-map { position: absolute; inset: 0; background: #dfe8e2; }
@@ -115,12 +115,12 @@
 .vs-legend span { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #a9c4b7; font-weight: 600; }
 .vs-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .vs-badge-roof {
-  position: absolute; top: 10px; left: 10px; z-index: 5;
+  position: absolute; top: 10px; left: 10px; z-index: 5; pointer-events: none;
   background: rgba(9, 26, 21, .74); border: 1px solid rgba(126, 201, 162, .4); border-radius: 8px;
   padding: 5px 9px; color: #dff0e7; font-size: 11px; font-weight: 700; backdrop-filter: blur(3px);
 }
 .vs-north {
-  position: absolute; top: 10px; right: 10px; z-index: 5; color: #cfe6da; font-size: 10px; font-weight: 700;
+  position: absolute; top: 10px; right: 10px; z-index: 5; pointer-events: none; color: #cfe6da; font-size: 10px; font-weight: 700;
   display: flex; flex-direction: column; align-items: center; gap: 1px;
   background: rgba(9, 26, 21, .6); border: 1px solid rgba(126,201,162,.32); border-radius: 8px; padding: 4px 7px;
 }
@@ -132,7 +132,7 @@
 }
 .vs-zoomtools button:hover { background: rgba(20,60,46,.9); }
 .vs-3d-hint {
-  position: absolute; left: 10px; bottom: 10px; z-index: 5; color: #9fbcaa; font-size: 10px; font-weight: 600;
+  position: absolute; left: 10px; bottom: 10px; z-index: 5; pointer-events: none; color: #9fbcaa; font-size: 10px; font-weight: 600;
   background: rgba(9,26,21,.6); padding: 4px 8px; border-radius: 6px;
 }
 

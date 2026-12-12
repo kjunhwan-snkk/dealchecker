@@ -828,7 +828,7 @@
           '<div class="vs-field"><label>용적률 <span class="unit">%</span></label><input type="number" id="in-far-n" value="' + p.farLimit + '" step="0.5"></div>' +
           '<div class="vs-field"><label>건폐율 <span class="unit">%</span></label><input type="number" id="in-bcr-n" value="' + p.bcrLimit + '" step="0.5"></div>' +
         '</div>' +
-        '<div class="vs-ctl-hint">용도지역 법정 상한 가중평균 ' + n2(p.farBase) + '% / ' + n2(p.bcrBase) + '%. 서울시 조례·지구단위계획·정비구역 값이 있으면 직접 입력하세요.</div></div>' +
+        '<div class="vs-ctl-hint">용도지역 법정 상한 가중평균 ' + n2(p.farBase) + '% / ' + n2(p.bcrBase) + '%. 서울시 조례·지구단위계획·정비구역 값이 있으면 직접 입력하세요. (서울시 조례는 제3종일반주거지역 250%·일반상업지역 800%처럼 법정보다 낮은 경우가 많습니다)</div></div>' +
       '<div class="vs-sec-title">용도지역별 상한</div>' +
       '<div class="vs-table-wrap"><table class="vs-table" style="min-width:0"><thead><tr><th>용도지역</th><th>면적(㎡)</th><th>건폐율</th><th>용적률</th></tr></thead><tbody>' +
         S.districts.map(function (d) {
