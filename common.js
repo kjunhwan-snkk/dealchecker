@@ -376,7 +376,7 @@
     var items = [
       { id: "home", href: "index.html", label: "홈", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
       { id: "transactions", href: "transactions.html", label: "실거래", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>' },
-      { id: "dealcheck", href: "address.html" + addrParam + (addrParam ? "&tab=dealcheck" : "?address=" + encodeURIComponent("서울특별시 강남구 역삼동 659-1") + "&tab=dealcheck"), label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
+      { id: "dealcheck", href: "address.html" + addrParam + (addrParam ? "&tab=dealcheck" : "?tab=dealcheck"), label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
       { id: "stats", href: "stats.html", label: "시장분석", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>' }
     ];
     nav.className = "dc-nav";

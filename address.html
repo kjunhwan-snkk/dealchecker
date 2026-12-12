@@ -214,13 +214,14 @@
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
-  var initAddr = params.get("address") || "서울특별시 서초구 잠원동 28-6";
+  var initAddr = params.get("address") || "";
   var initTab = params.get("tab") || "overview";
   var initLat = parseFloat(params.get("lat"));
   var initLng = parseFloat(params.get("lng"));
 
   var S = {
     addr: initAddr,
+    hasTarget: !!initAddr,
     tab: initTab,
     targetLat: (!isNaN(initLat) && initLat) ? initLat : 37.5135,
     targetLng: (!isNaN(initLng) && initLng) ? initLng : 127.0185,
@@ -377,6 +378,14 @@
 
   function resolveTarget() {
     var q = S.addr.trim();
+    if (!q || !S.hasTarget) {
+      S.targetDeal = null;
+      S.nearbyAll = [];
+      DC.$("#ad-h1").textContent = "대상지를 선택해 주세요";
+      DC.$("#ad-search-input").value = "";
+      DC.renderNav(S.tab === "dealcheck" ? "dealcheck" : "transactions", "");
+      return Promise.resolve();
+    }
     var matched = DC.deals.filter(function (d) {
       return d.addr === q || d.shortAddr === q || d.addr.endsWith(" " + q);
     });
@@ -584,6 +593,10 @@
   function renderMap() {
     if (!MAP.ready) return;
     clearMap();
+    if (!S.hasTarget || !S.targetDeal) {
+      DC.$("#ad-map-hint").textContent = "지도에서 위치를 클릭하거나 주소·지번을 검색하세요";
+      return;
+    }
 
     var tLL = new naver.maps.LatLng(S.targetLat, S.targetLng);
     var tMk = new naver.maps.Marker({
@@ -675,6 +688,14 @@
   function renderPanel() {
     var body = DC.$("#ad-body");
     var d = S.targetDeal;
+    if (!S.hasTarget || !d) {
+      body.innerHTML =
+        '<div class="ad-sec" style="text-align:center;padding:28px 18px">' +
+          '<div style="font-size:15px;font-weight:800;color:var(--brand-navy)">대상지를 선택해 주세요</div>' +
+          '<p style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6">지도에서 원하는 위치를 클릭하거나<br>좌측 상단에 주소·지번을 입력하면<br>반경 원과 주변 비교사례·가격검토가 시작됩니다.</p>' +
+        '</div>';
+      return;
+    }
     if (S.tab === "overview") {
       var near500 = nearbyWithin(500, 3);
       var near250 = nearbyWithin(250, 3);
@@ -1149,6 +1170,7 @@
     addr = (addr || "").trim();
     if (!addr) return;
     S.addr = addr;
+    S.hasTarget = true;
     S.explicitLat = (lat && lng) ? lat : null;
     S.explicitLng = (lat && lng) ? lng : null;
     S.selectedPicks = {};
@@ -1203,12 +1225,24 @@
     if (window.naver && naver.maps) {
       MAP.map = new naver.maps.Map("nmap", {
         center: new naver.maps.LatLng(S.targetLat, S.targetLng),
-        zoom: 16, minZoom: 10, maxZoom: 19, zoomControl: true, scaleControl: true
+        zoom: S.hasTarget ? 16 : 14, minZoom: 10, maxZoom: 19, zoomControl: true, scaleControl: true
       });
       MAP.iw = new naver.maps.InfoWindow({ backgroundColor: "#fff", borderColor: "#d3e0d8", borderWidth: 1 });
       MAP.ready = true;
       naver.maps.Event.addListener(MAP.map, "click", function (e) {
         var lat = e.coord.lat(), lng = e.coord.lng();
+        if (!S.hasTarget) {
+          DC.$("#ad-map-hint").textContent = "클릭한 위치 주소를 확인하고 있습니다...";
+          DC.reverseGeocode(lat, lng, function (res) {
+            if (!res || !res.addr) {
+              DC.$("#ad-map-hint").textContent = "주소를 찾지 못했습니다. 다시 클릭해 주세요.";
+              return;
+            }
+            var cleanAddr = res.jibun || res.addr;
+            navigateNewAddr(cleanAddr, lat, lng);
+          });
+          return;
+        }
         MAP.iw.setContent(
           '<div style="padding:10px 12px;min-width:190px;font-family:var(--font-sans)">' +
             '<div style="font-size:12.5px;font-weight:700;color:#112b23">클릭한 위치 주소 확인 중...</div>' +
