@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="주소 요약 및 가격검토 · 실거래 분석" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612121105" />
+<link rel="stylesheet" href="styles.css?v=202612121110" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -210,7 +210,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612121105"></script>
+<script src="common.js?v=202612121110"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -819,6 +819,7 @@
                 '<div>산정 반영: ' + valR.picks.length + '건 · 반경 ' + S.dcRadiusM + 'm · 최근 ' + S.dcYears + '년</div>' +
                 '<div>보정 토지단가: ' + DC.fmtPpp(valR.estLandPpp) + (valR.hasArea ? ' × ' + DC.fmtArea(d.la) : ' (대지면적 입력 전)') + '</div>' +
                 '<div>+ 건물 잔존가치: ' + (valR.hasArea ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</div>' +
+                '<div style="text-align:right;font-size:10.5px;color:#a8bdb3;margin-top:6px">by 신한투자증권 김준환</div>' +
               '</div>' +
             '</div>' +
             '<div class="rep-kpi-4 rep-avoid-break">' +

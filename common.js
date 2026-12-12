@@ -401,7 +401,7 @@
         '</div>' +
       '</div>' +
       '<div class="dc-nav-right">' +
-        '<span class="dc-by-credit">BY 신한투자증권 김준환</span>' +
+        '<span class="dc-by-credit">by 신한투자증권 김준환</span>' +
       '</div>';
   };
 
