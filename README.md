@@ -14,7 +14,9 @@
     index.html            화면 전체 (스타일·스크립트 포함, 외부 의존은 네이버 지도 스크립트뿐)
     data/meta.json        지역(시·군·구/법정동)·기간·건수 메타
     data/deals_YYYY.json  연도별 실거래 (10억 이상, compact 배열)
+    data/pnu_geo.json     역추적 확정 필지 좌표 (PNU → [위도, 경도, 출처])
     build_data.py         deals.db → data/*.json 생성 스크립트
+    scripts/update_molit_db.py  매일 05:30 신규 실거래 수집 + 마스킹 지번 역추적
 
 ## 데이터
 
@@ -30,3 +32,18 @@
 `index.html` 상단 `DEFAULT_CLIENT_ID`에 네이버 클라우드 플랫폼 Maps Application의 Client ID가 들어 있습니다.
 키를 바꾸려면 화면 오른쪽 위 **⚙** 버튼에서 입력하면 브라우저(localStorage)에만 저장됩니다.
 네이버 콘솔의 **Web 서비스 URL**에 `https://kjunhwan-snkk.github.io`가 등록되어 있어야 지도가 열립니다.
+
+## 마스킹 지번 역추적 (건축HUB)
+
+국토부는 일반건물·토지 실거래의 지번을 일부만 공개합니다(`1*`, `6**`, `1***`).
+`scripts/update_molit_db.py`는 일반건물 중 마스킹된 건을 **건축HUB 건축물대장 표제부**
+(`BldgRgstHubService/getBrTitleInfo`, `DATA_GO_KR_API_KEY`)로 역추적합니다.
+
+- 마스킹에서 본번 범위를 계산해 `bun` 오름차순 이진 탐색으로 해당 법정동을 스캔(최대 45페이지)
+- `|연면적(totArea) − 거래 연면적| ≤ 5㎡` 이고 `|사용승인연도 − 건축년도| ≤ 1`인 후보만 남김
+- 후보가 여러 건이면 `|대지면적(platArea) − 거래 대지면적| ≤ 5㎡`로 추가 압축
+- **정확히 1필지로 유일할 때만** 지번·PNU(19자리)를 채우고, 다수 후보·미매칭은 마스킹 그대로 둠
+- 확정 필지 좌표는 `data/pnu_geo.json`에 기록(네이버 지오코딩 정밀 좌표 우선, 없으면 동 중심좌표)
+- 미매칭·다수 후보는 `scripts/masked_resolve_cache.json`에 기록해 7일 뒤에만 재시도
+
+수동 실행: `python3 scripts/update_molit_db.py --export-only --resolve-masked`

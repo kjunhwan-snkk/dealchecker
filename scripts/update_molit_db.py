@@ -8,9 +8,11 @@ import datetime
 import json
 import os
 import sys
+import threading
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
@@ -19,6 +21,14 @@ EXCEL_OUT = os.path.abspath(os.path.join(ROOT, "..", "..", "downloads", "real_es
 
 NRG_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade"
 LAND_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade"
+BLDG_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
+
+PNU_GEO_PATH = os.path.join(DATA_DIR, "pnu_geo.json")
+RESOLVE_CACHE_PATH = os.path.join(ROOT, "scripts", "masked_resolve_cache.json")
+RESOLVE_RETRY_DAYS = 7      # 미매칭/다수후보는 7일 뒤에 다시 시도
+RESOLVE_MAX_SCAN_PAGES = 45  # 지번 범위 스캔 상한(페이지)
+RESOLVE_ROWS = 100
+RESOLVE_WORKERS = 4         # 건축HUB 조회 병렬 수(일 호출 수를 낮게 유지)
 
 
 def fetch_xml(url: str, skey: str, lawd_cd: str, deal_ymd: str) -> list[dict]:
@@ -67,15 +77,293 @@ def parse_amount(val: str) -> int:
     return int(digits) if digits else 0
 
 
+# ---------------------------------------------------------- 건축HUB 지번 역추적
+def _area(v) -> float:
+    try:
+        return float(str(v).replace(",", "") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def parse_mask_jibun(jibun: str):
+    """마스킹 지번('1*', '6**', '1***') → (산 여부, 본번 lo, 본번 hi). 마스킹이 아니면 None."""
+    j = (jibun or "").strip()
+    if "*" not in j:
+        return None
+    san = j.startswith("산")
+    s = j[1:].strip() if san else j
+    prefix = s.split("*", 1)[0]
+    stars = s.count("*")
+    if prefix and not prefix.isdigit():
+        return None
+    base = prefix or "0"
+    lo = int(base + "0" * stars)
+    hi = int(base + "9" * stars) if stars else lo
+    return san, lo, hi
+
+
+def parcel_to_jibun(san: bool, bun: str, ji: str) -> str:
+    b, j = int(bun), int(ji)
+    s = str(b) if j == 0 else f"{b}-{j}"
+    return f"산 {s}" if san else s
+
+
+def parcel_to_pnu(dong_code: str, san: bool, bun: str, ji: str) -> str:
+    return f"{dong_code}{'2' if san else '1'}{int(bun):04d}{int(ji):04d}"
+
+
+def _bun_int(x) -> int:
+    try:
+        return int(str(x.get("bun") or "0"))
+    except ValueError:
+        return -1
+
+
+class BldgHub:
+    """건축HUB 표제부(getBrTitleInfo) 페이지 조회. 한 실행 안에서 페이지를 재사용한다."""
+
+    def __init__(self, skey: str):
+        self.skey = skey
+        self.calls = 0
+        self._lock = threading.Lock()
+        self._pages = {}
+
+    def page(self, sigungu: str, bjdong: str, plat: str, p: int):
+        k = (sigungu, bjdong, plat, p)
+        with self._lock:
+            if k in self._pages:
+                return self._pages[k]
+        q = (f"{BLDG_URL}?serviceKey={self.skey}&sigunguCd={sigungu}&bjdongCd={bjdong}"
+             f"&platGbCd={plat}&numOfRows={RESOLVE_ROWS}&pageNo={p}&_type=json")
+        req = urllib.request.Request(q, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            raw = r.read().decode("utf-8", errors="replace")
+        try:
+            d = json.loads(raw)
+        except json.JSONDecodeError:
+            raise RuntimeError("건축HUB 응답이 JSON이 아님(키 승인/트래픽 확인)")
+        resp = d.get("response") or {}
+        hdr = resp.get("header") or {}
+        code = str(hdr.get("resultCode") or "")
+        if code not in ("", "0", "00", "000"):
+            raise RuntimeError(f"건축HUB {code} {hdr.get('resultMsg')}")
+        body = resp.get("body") or {}
+        total = int(str(body.get("totalCount") or "0"))
+        items = body.get("items")
+        if isinstance(items, dict):
+            it = items.get("item") or []
+            if isinstance(it, dict):
+                it = [it]
+        else:
+            it = []
+        with self._lock:
+            self.calls += 1
+            self._pages[k] = (total, it)
+        return total, it
+
+
+def scan_bun_range(hub: BldgHub, dong_code: str, san: bool, lo: int, hi: int):
+    """해당 법정동에서 bun 이 lo~hi 인 표제부 행을 모은다(이진 탐색 시작 페이지)."""
+    sigungu, bjdong = dong_code[:5], dong_code[5:10]
+    plat = "1" if san else "0"
+    total, first = hub.page(sigungu, bjdong, plat, 1)
+    if total <= 0 or not first:
+        return []
+    pages = (total + RESOLVE_ROWS - 1) // RESOLVE_ROWS
+    left, right = 1, pages
+    while left < right:
+        mid = (left + right) // 2
+        _, it = hub.page(sigungu, bjdong, plat, mid)
+        if not it or _bun_int(it[-1]) < lo:
+            left = mid + 1
+        else:
+            right = mid
+    out, scanned, p = [], 0, left
+    while p <= pages and scanned < RESOLVE_MAX_SCAN_PAGES:
+        _, it = hub.page(sigungu, bjdong, plat, p)
+        scanned += 1
+        if not it:
+            break
+        stop = False
+        for x in it:
+            b = _bun_int(x)
+            if b > hi:
+                stop = True
+                break
+            if b >= lo:
+                out.append(x)
+        if stop:
+            break
+        p += 1
+    return out
+
+
+def pick_parcel(items, la: float, ba: float, yb: int):
+    """검증된 역추적 규칙으로 후보를 추린다. 1필지로 유일할 때만 ((bun, ji), 1)을 돌려준다."""
+    cand = []
+    for x in items:
+        if ba and abs(_area(x.get("totArea")) - ba) > 5.0:
+            continue
+        iyb = str(x.get("useAprDay") or "")[:4]
+        if yb and iyb.isdigit() and abs(int(iyb) - yb) > 1:
+            continue
+        cand.append(x)
+    if len(cand) > 1 and la:
+        tight = [x for x in cand
+                 if _area(x.get("platArea")) > 0 and abs(_area(x.get("platArea")) - la) <= 5.0]
+        if tight:
+            cand = tight
+    parcels = {}
+    for x in cand:
+        parcels.setdefault((str(x.get("bun") or ""), str(x.get("ji") or "")), []).append(x)
+    if len(parcels) != 1:
+        return None, len(parcels)
+    return next(iter(parcels)), 1
+
+
+def _load_json(path, default):
+    if not os.path.exists(path):
+        return default
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def _save_json(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def dong_center_map(meta) -> dict:
+    out = {}
+    for _sgg, rows in (meta.get("dongs") or {}).items():
+        for d in rows:
+            if len(d) >= 5 and d[3] and d[4]:
+                out.setdefault(d[0], (float(d[3]), float(d[4])))
+    return out
+
+
+def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None):
+    """마스킹 지번 일반건물을 건축HUB 표제부로 역추적해 지번·PNU·좌표를 채운다.
+
+    1:1로 유일하게 확정된 건만 채우고, 다수 후보/미매칭은 마스킹 그대로 둔다.
+    """
+    stats = {"checked": 0, "resolved": 0, "miss": 0, "multi": 0,
+             "errors": 0, "cached": 0, "api_calls": 0, "changed_years": []}
+    targets = [(yr, rec) for yr, arr in deals_by_year.items() for rec in arr
+               if rec[4] == "일반건물" and "*" in (rec[2] or "")]
+    if not targets:
+        return stats
+
+    cache = _load_json(RESOLVE_CACHE_PATH, {})
+    geo = _load_json(PNU_GEO_PATH, {})
+    dongs = dong_center_map(meta)
+    hub = BldgHub(skey)
+    today = datetime.date.today()
+    changed, geo_changed = set(), False
+
+    def plan(yr, rec):
+        dong_code = rec[0]
+        jibun = rec[2] or ""
+        mask = parse_mask_jibun(jibun)
+        if not mask:
+            return None
+        yb = int(rec[6] or 0)
+        la, ba = _area(rec[8]), _area(rec[9])
+        ckey = f"{dong_code}|{jibun}|{la}|{ba}|{yb}"
+        cached = cache.get(ckey)
+        if cached and not force and cached.get("r") != "hit":
+            try:
+                age = (today - datetime.date.fromisoformat(str(cached.get("at")))).days
+            except ValueError:
+                age = RESOLVE_RETRY_DAYS
+            if age < RESOLVE_RETRY_DAYS:
+                return {"state": "cached"}
+        return {"state": "todo", "yr": yr, "rec": rec, "dong_code": dong_code,
+                "jibun": jibun, "yb": yb, "la": la, "ba": ba, "ckey": ckey, "mask": mask}
+
+    def work(task):
+        san, lo, hi = task["mask"]
+        try:
+            items = scan_bun_range(hub, task["dong_code"], san, lo, hi)
+        except Exception as e:  # noqa: BLE001 - 한 건 실패가 전체 업데이트를 막지 않게
+            return dict(task, state="error", err=str(e))
+        parcel, n = pick_parcel(items, task["la"], task["ba"], task["yb"])
+        if parcel:
+            return dict(task, state="hit", parcel=parcel)
+        return dict(task, state="multi" if n > 1 else "miss", n=n)
+
+    planned = [t for t in (plan(yr, rec) for yr, rec in targets) if t]
+    stats["cached"] = sum(1 for t in planned if t["state"] == "cached")
+    todo = [t for t in planned if t["state"] == "todo"]
+    stats["checked"] = len(todo)
+    results = []
+    if todo:
+        with ThreadPoolExecutor(max_workers=RESOLVE_WORKERS) as ex:
+            results = list(ex.map(work, todo))
+
+    for res in results:
+        ckey, dong_code, jibun = res["ckey"], res["dong_code"], res["jibun"]
+        if res["state"] == "error":
+            stats["errors"] += 1
+            if log:
+                log(f"RESOLVE_ERROR {dong_code} {jibun}: {res.get('err')}")
+            continue
+        if res["state"] != "hit":
+            n = res.get("n") or 0
+            cache[ckey] = {"r": "multi" if n > 1 else "miss", "n": n, "at": today.isoformat()}
+            stats["multi" if n > 1 else "miss"] += 1
+            continue
+        bun, ji = res["parcel"]
+        san = res["mask"][0]
+        new_jibun = parcel_to_jibun(san, bun, ji)
+        new_pnu = parcel_to_pnu(dong_code, san, bun, ji)
+        rec = res["rec"]
+        rec[1], rec[2] = new_pnu, new_jibun
+        if new_pnu not in geo or (geo[new_pnu] or [None, None, ""])[2] == "dong_center":
+            center = dongs.get(dong_code)
+            if center:
+                geo[new_pnu] = [round(center[0], 6), round(center[1], 6), "dong_center"]
+                geo_changed = True
+        cache.pop(ckey, None)  # 확정된 건은 다시 조회할 필요가 없다
+        stats["resolved"] += 1
+        changed.add(res["yr"])
+        if log:
+            log(f"RESOLVED {dong_code} {jibun} -> {new_jibun} ({new_pnu})")
+
+    if changed:
+        for yr in changed:
+            arr = deals_by_year[yr]
+            arr.sort(key=lambda r: r[3])
+            _save_json(os.path.join(DATA_DIR, f"deals_{yr}.json"), arr)
+    if geo_changed:
+        _save_json(PNU_GEO_PATH, geo)
+    if len(cache) > 1000:
+        keep = sorted(cache.items(), key=lambda kv: str(kv[1].get("at")), reverse=True)[:1000]
+        cache = dict(keep)
+    _save_json(RESOLVE_CACHE_PATH, cache)
+
+    stats["api_calls"] = hub.calls
+    stats["changed_years"] = sorted(changed)
+    return stats
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", nargs="*", help="YYYYMM list (default: prev month + current month)")
     ap.add_argument("--export-excel", action="store_true", help="Always export Excel even if 0 new deals")
     ap.add_argument("--export-only", action="store_true", help="API 수집 없이 엑셀·메타만 재생성")
+    ap.add_argument("--resolve-masked", action="store_true",
+                    help="마스킹 지번 역추적 강제 실행(미매칭 캐시 무시)")
     args = ap.parse_args()
 
     key = os.environ.get("DATA_GO_KR_API_KEY", "").strip()
-    if not key and not args.export_only:
+    if not key and (not args.export_only or args.resolve_masked):
         print("ERROR: DATA_GO_KR_API_KEY env var is missing", file=sys.stderr)
         sys.exit(2)
     skey = urllib.parse.quote(key, safe="%") if key else ""
@@ -183,6 +471,16 @@ def main():
                     deals_by_year.setdefault(yr, []).append(rec)
                     added.append(rec)
 
+    resolve_stats = None
+    if (not args.export_only) or args.resolve_masked:
+        try:
+            resolve_stats = resolve_masked_buildings(
+                deals_by_year, meta, skey, force=args.resolve_masked,
+                log=lambda m: print(m, file=sys.stderr))
+        except Exception as e:  # noqa: BLE001 - 역추적 실패해도 수집 결과는 저장
+            print(f"RESOLVE_WARN: {e}", file=sys.stderr)
+            resolve_stats = None
+
     if added:
         for yr, arr in deals_by_year.items():
             if yr not in meta["years"]:
@@ -225,7 +523,8 @@ def main():
         except Exception as e:
             print("HISTORY_WARN:", e, file=sys.stderr)
 
-    if added or args.export_excel or args.export_only:
+    resolved_now = bool(resolve_stats and resolve_stats.get("resolved"))
+    if added or args.export_excel or args.export_only or resolved_now:
         try:
             import openpyxl
             wb = openpyxl.Workbook(write_only=True)
@@ -246,8 +545,10 @@ def main():
         "totalDeals": meta["totalDeals"],
         "period": meta["meta"]["period"],
         "errors": errors,
-        "excel": EXCEL_OUT if (added or args.export_excel or args.export_only) else None
-    }, ensure_ascii=False))
+        "resolved_jibun": (resolve_stats or {}).get("resolved", 0),
+        "resolve": resolve_stats,
+        "excel": EXCEL_OUT if (added or args.export_excel or args.export_only or resolved_now) else None
+    }, ensure_ascii=False, default=str))
 
 
 if __name__ == "__main__":
