@@ -605,64 +605,63 @@
     return out;
   }
 
-  /* ---- 주차 배치 (대지 경계 여유공간에 2.5×5.0m 구획) ---- */
+  /* ---- 주차 배치 (대지 여유공간에 2.5×5.0m 구획, 6m 차로) ---- */
   function parkingPlan(footprint) {
     var poly = S.localPoly;
-    var stalls = [];
-    if (!poly.length) return { stalls: stalls, rows: [] };
-    var c = centroid(poly);
-    var rows = [];
-    var edges = [];
+    var stalls = [], rows = [];
+    if (!poly.length) return { stalls: stalls, rows: rows };
+    // 주 방향 = 가장 긴 경계
+    var best = null, bestLen = 0;
     for (var i = 0; i < poly.length; i++) {
       var a = poly[i], b = poly[(i + 1) % poly.length];
       var len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (len < 8) continue;
-      edges.push({ i: i, a: a, b: b, len: len });
+      if (len > bestLen) { bestLen = len; best = [a, b]; }
     }
-    edges.sort(function (x, y) { return y.len - x.len; });
-    var maxRows = Math.min(4, edges.length);
-    var set = 1.5;    // 경계 후퇴
-    var depth = 5.0;  // 주차 깊이
-    var num = 1;
-    for (var r = 0; r < maxRows; r++) {
-      var e = edges[r];
-      var dx = (e.b[0] - e.a[0]) / e.len, dy = (e.b[1] - e.a[1]) / e.len;
-      // 안쪽 법선
-      var nx = -dy, ny = dx;
-      var midx = (e.a[0] + e.b[0]) / 2, midy = (e.a[1] + e.b[1]) / 2;
-      if ((c[0] - midx) * nx + (c[1] - midy) * ny < 0) { nx = -nx; ny = -ny; }
-      var avail = e.len - set * 2;
-      if (avail < 3.2) continue;
+    if (!best) return { stalls: stalls, rows: rows };
+    var dx = (best[1][0] - best[0][0]) / bestLen, dy = (best[1][1] - best[0][1]) / bestLen;
+    var px = -dy, py = dx;
+    function toUV(p) { return [p[0] * dx + p[1] * dy, p[0] * px + p[1] * py]; }
+    function toXY(u, v) { return [u * dx + v * px, u * dy + v * py]; }
+    var siteUV = poly.map(toUV);
+    var footUV = (footprint || []).map(toUV);
+    var b = bbox(siteUV);
+    var set = 1.5, depth = 5.0, aisle = 6.0, pitch = depth + aisle;
+    var num = 1, firstRow = true;
+    for (var v = b[1] + set; v + depth <= b[3] - set; v += pitch) {
       var rowStalls = [];
-      var cursor = set;
-      var isLongest = r === 0;
-      while (cursor + 2.5 <= e.len - set) {
-        var w = (isLongest && rowStalls.length === 0) ? 3.3 : 2.5;   // 첫 면은 장애인 구획
-        if (cursor + w > e.len - set) break;
-        var sx = e.a[0] + dx * (cursor + w / 2) + nx * (set + depth / 2);
-        var sy = e.a[1] + dy * (cursor + w / 2) + ny * (set + depth / 2);
-        var p0 = [sx - nx * 2.2, sy - ny * 2.2];
-        var p1 = [sx + nx * 2.2, sy + ny * 2.2];
-        if (!pointInPoly(p0, poly) || !pointInPoly(p1, poly)) { cursor += w; continue; }
-        if (footprint && (pointInPoly([sx, sy], footprint) || pointInPoly(p0, footprint) || pointInPoly(p1, footprint))) { cursor += w; continue; }
-        var st = {
-          n: num++, x: sx, y: sy, w: w, d: depth,
-          ang: Math.atan2(dy, dx) * 180 / Math.PI,
-          dis: isLongest && rowStalls.length === 0,
-          edge: e.i
-        };
-        stalls.push(st); rowStalls.push(st);
-        cursor += w;
+      var u = b[0] + set;
+      while (u + 2.5 <= b[2] - set) {
+        var w = (firstRow && rowStalls.length === 0) ? 3.3 : 2.5;   // 첫 구획은 장애인
+        if (u + w > b[2] - set) break;
+        var c1 = [u, v], c2 = [u + w, v], c3 = [u + w, v + depth], c4 = [u, v + depth];
+        var ctr = [u + w / 2, v + depth / 2];
+        var ok = pointInPoly(c1, siteUV) && pointInPoly(c2, siteUV) &&
+          pointInPoly(c3, siteUV) && pointInPoly(c4, siteUV) && pointInPoly(ctr, siteUV);
+        if (ok && footUV.length) {
+          if (pointInPoly(ctr, footUV) || pointInPoly(c1, footUV) || pointInPoly(c2, footUV) ||
+            pointInPoly(c3, footUV) || pointInPoly(c4, footUV)) ok = false;
+        }
+        if (ok) {
+          var xy = toXY(u + w / 2, v + depth / 2);
+          var st = {
+            n: num++, x: xy[0], y: xy[1], w: w, d: depth,
+            ang: Math.atan2(dy, dx) * 180 / Math.PI,
+            dis: firstRow && rowStalls.length === 0,
+            uv: [u, v, w, depth]
+          };
+          stalls.push(st); rowStalls.push(st);
+          u += w;
+        } else {
+          u += 2.5;
+        }
+        if (stalls.length > 160) break;
       }
       if (rowStalls.length) {
-        rows.push({
-          a: [e.a[0] + nx * set, e.a[1] + ny * set],
-          b: [e.b[0] + nx * set, e.b[1] + ny * set],
-          aisleA: [e.a[0] + nx * (set + depth), e.a[1] + ny * (set + depth)],
-          aisleB: [e.b[0] + nx * (set + depth), e.b[1] + ny * (set + depth)]
-        });
+        var a1 = toXY(b[0] + set, v + depth + 3), a2 = toXY(b[2] - set, v + depth + 3);
+        rows.push({ aisleA: a1, aisleB: a2 });
+        firstRow = false;
       }
-      if (stalls.length > 90) break;
+      if (stalls.length > 160) break;
     }
     return { stalls: stalls, rows: rows };
   }
@@ -1053,6 +1052,7 @@
       renderBiz();
       renderParamsSummary();
       renderPrintSummary();
+      renderBuilding();
       var b = $("#vs-panel-reason");
       if (b) renderReason();
     }, 60);
@@ -1694,6 +1694,7 @@
         $$("button", bar).forEach(function (x) { x.classList.toggle("on", x === btn); });
         var scope = bar.parentNode;
         $$(".vs-panel", scope).forEach(function (p) { p.classList.toggle("on", p.getAttribute("data-panel") === name); });
+        if (bar.getAttribute("data-tabs") === "sim" && S.ready) renderControls();
       });
     });
     $$("#vs-views button").forEach(function (b) {
