@@ -548,26 +548,29 @@
           lat: 37.5135, lng: 127.0185, p: 0, la: kp ? (kp.la || 0) : 0, ba: kp ? (kp.ba || 0) : 0, lppp: 0, bppp: 0, yb: kp ? (kp.yb || 0) : 0, k: "상업업무용", u: (kp && kp.u) ? kp.u : "실거래 DB 미등록 (공부 입력·조회 가능)", d: "-", gongsiPpp: kp ? (kp.gongsiPpp || 0) : 0
         };
       }
-      if ((!cp || !cp.landUse || !cp.gongsiPpp || (cp.gongsiYear && Number(cp.gongsiYear) < 2024) || !cp.ba) && getVworldKey()) {
-        fetchVworldForTarget(q).then(function (vw) {
-          if (!vw) return;
-          if (vw.la > 0 && !S.targetDeal.la) S.targetDeal.la = vw.la;
-          if (vw.ba > 0 && !S.targetDeal.ba) S.targetDeal.ba = vw.ba;
-          if (vw.yb > 0 && !S.targetDeal.yb) S.targetDeal.yb = vw.yb;
-          if (vw.gongsiPpp > 0 && (!S.targetDeal.gongsiPpp || (S.targetDeal.gongsiYear && Number(S.targetDeal.gongsiYear) < 2024))) S.targetDeal.gongsiPpp = vw.gongsiPpp;
-          if (vw.gongsiYear) S.targetDeal.gongsiYear = vw.gongsiYear;
-          if (vw.u && (!S.targetDeal.u || S.targetDeal.u.indexOf("미등록") >= 0)) S.targetDeal.u = vw.u;
-          if (vw.jimok) S.targetDeal.jimok = vw.jimok;
-          if (vw.landUse) S.targetDeal.landUse = vw.landUse;
-          if (vw.fl) S.targetDeal.fl = vw.fl;
-          saveCustomParcel(q, {
-            la: S.targetDeal.la, ba: S.targetDeal.ba, yb: S.targetDeal.yb,
-            gongsiPpp: S.targetDeal.gongsiPpp, gongsiYear: S.targetDeal.gongsiYear,
-            u: S.targetDeal.u, k: S.targetDeal.k, jimok: S.targetDeal.jimok, landUse: S.targetDeal.landUse, fl: S.targetDeal.fl
-          });
-          renderPanel();
+    }
+
+    // 용도지역·공시지가·연면적 등 공부 정보 보강 (실거래 매칭·미매칭 모두 VWorld 조회)
+    var td = S.targetDeal;
+    if (td && getVworldKey() && (!td.landUse || !td.gongsiPpp || (td.gongsiYear && Number(td.gongsiYear) < 2024) || !td.ba)) {
+      fetchVworldForTarget(td.addr || q).then(function (vw) {
+        if (!vw) return;
+        if (vw.la > 0 && !td.la) td.la = vw.la;
+        if (vw.ba > 0 && !td.ba) td.ba = vw.ba;
+        if (vw.yb > 0 && !td.yb) td.yb = vw.yb;
+        if (vw.gongsiPpp > 0 && (!td.gongsiPpp || (td.gongsiYear && Number(td.gongsiYear) < 2024))) td.gongsiPpp = vw.gongsiPpp;
+        if (vw.gongsiYear) td.gongsiYear = vw.gongsiYear;
+        if (vw.u && (!td.u || td.u.indexOf("미등록") >= 0)) td.u = vw.u;
+        if (vw.jimok) td.jimok = vw.jimok;
+        if (vw.landUse) td.landUse = vw.landUse;
+        if (vw.fl) td.fl = vw.fl;
+        saveCustomParcel(td.addr || q, {
+          la: td.la, ba: td.ba, yb: td.yb,
+          gongsiPpp: td.gongsiPpp, gongsiYear: td.gongsiYear,
+          u: td.u, k: td.k, jimok: td.jimok, landUse: td.landUse, fl: td.fl
         });
-      }
+        renderPanel();
+      });
     }
 
     DC.$("#ad-h1").textContent = S.addr;
