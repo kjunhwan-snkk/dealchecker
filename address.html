@@ -253,6 +253,95 @@
     }
   };
 
+  var CUSTOM_PARCEL_KEY = "dc_custom_parcels_v1";
+  var VWORLD_LS_KEY = "dc_vworld_key_v1";
+
+  function loadCustomParcels() {
+    try { return JSON.parse(localStorage.getItem(CUSTOM_PARCEL_KEY) || "{}"); } catch (e) { return {}; }
+  }
+  function saveCustomParcel(addr, data) {
+    var all = loadCustomParcels();
+    all[addr] = data;
+    try { localStorage.setItem(CUSTOM_PARCEL_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  function getVworldKey() {
+    try { return (localStorage.getItem(VWORLD_LS_KEY) || "").trim(); } catch (e) { return ""; }
+  }
+  function setVworldKey(k) {
+    try { localStorage.setItem(VWORLD_LS_KEY, (k || "").trim()); } catch (e) {}
+  }
+
+  function jsonp(url) {
+    return new Promise(function (resolve, reject) {
+      var cb = "_vwcb_" + Math.random().toString(36).slice(2);
+      var sc = document.createElement("script");
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return; done = true;
+        cleanup(); reject(new Error("timeout"));
+      }, 6500);
+      function cleanup() {
+        clearTimeout(timer);
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      }
+      window[cb] = function (res) {
+        if (done) return; done = true;
+        cleanup(); resolve(res);
+      };
+      sc.onerror = function () {
+        if (done) return; done = true;
+        cleanup(); reject(new Error("error"));
+      };
+      sc.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "callback=" + cb;
+      document.body.appendChild(sc);
+    });
+  }
+
+  async function fetchVworldForTarget(addr) {
+    var vKey = getVworldKey();
+    if (!vKey) return null;
+    var domain = location.hostname || "kjunhwan-snkk.github.io";
+    try {
+      var sUrl = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=1&page=1&type=address&category=parcel&format=json&errorFormat=json&key=" + encodeURIComponent(vKey) + "&query=" + encodeURIComponent(addr);
+      var sRes = await jsonp(sUrl);
+      var item = sRes && sRes.response && sRes.response.result && sRes.response.result.items && sRes.response.result.items[0];
+      if (!item || !item.id) return null;
+      var pnu = item.id;
+      var out = {
+        lat: item.point ? parseFloat(item.point.y) : 0,
+        lng: item.point ? parseFloat(item.point.x) : 0,
+        la: 0, ba: 0, yb: 0, gongsiPpp: 0, u: ""
+      };
+      var tasks = [
+        jsonp("https://api.vworld.kr/ned/data/ladfrlList?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=1&pageNo=1").then(function (r) {
+          var f = r && r.ladfrlVOList && r.ladfrlVOList.ladfrlVOList && r.ladfrlVOList.ladfrlVOList[0];
+          if (f && f.lndpclAr) out.la = parseFloat(f.lndpclAr) || 0;
+        }).catch(function () {}),
+        jsonp("https://api.vworld.kr/ned/data/getIndvdLandPriceAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=3&pageNo=1").then(function (r) {
+          var arr = r && r.indvdLandPrices && r.indvdLandPrices.field;
+          if (Array.isArray(arr) && arr.length) {
+            arr.sort(function (a, b) { return Number(b.stdrYear || 0) - Number(a.stdrYear || 0); });
+            var wonSqm = parseFloat(arr[0].pblntfPclnd) || 0;
+            if (wonSqm > 0) out.gongsiPpp = Math.round((wonSqm * DC.PY) / 10000);
+          }
+        }).catch(function () {}),
+        jsonp("https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&attrFilter=PNU:=:" + pnu + "&format=json&size=5&page=1").then(function (r) {
+          var feats = r && r.response && r.response.result && r.response.result.featureCollection && r.response.result.featureCollection.features;
+          if (Array.isArray(feats) && feats.length) {
+            var pr = feats[0].properties || {};
+            if (pr.total_area) out.ba = parseFloat(pr.total_area) || 0;
+            if (pr.use_apr_day) out.yb = parseInt(String(pr.use_apr_day).slice(0, 4), 10) || 0;
+            if (pr.main_purps_nm) out.u = pr.main_purps_nm;
+          }
+        }).catch(function () {})
+      ];
+      await Promise.all(tasks);
+      if (out.la > 0 || out.gongsiPpp > 0 || out.ba > 0) return out;
+    } catch (e) {}
+    return null;
+  }
+
   function resolveTarget() {
     var q = S.addr.trim();
     var matched = DC.deals.filter(function (d) {
@@ -271,21 +360,38 @@
         }
       }
       var shortQ = q.replace(/^(서울특별시|경기도|인천광역시)\s+/, "");
-      var kp = KNOWN_PARCELS[q] || KNOWN_PARCELS["서울특별시 " + shortQ];
+      var customAll = loadCustomParcels();
+      var cp = customAll[q] || customAll["서울특별시 " + shortQ] || null;
+      var kp = cp || KNOWN_PARCELS[q] || KNOWN_PARCELS["서울특별시 " + shortQ];
       if (foundDong) {
         S.targetDeal = {
           addr: q, shortAddr: shortQ, sido: foundDong.sido, sg: foundDong.sgCode, sgName: foundDong.sgName,
-          dn: foundDong.name, lat: kp ? kp.lat : foundDong.lat, lng: kp ? kp.lng : foundDong.lng,
-          p: 0, la: kp ? kp.la : 0, ba: kp ? kp.ba : 0, lppp: 0, bppp: 0,
-          yb: kp ? kp.yb : 0, k: kp ? kp.k : "상업업무용",
-          u: kp ? kp.u : "실거래 DB 미등록 (공부 확인 필요)", d: "-",
+          dn: foundDong.name, lat: (kp && kp.lat) ? kp.lat : foundDong.lat, lng: (kp && kp.lng) ? kp.lng : foundDong.lng,
+          p: 0, la: kp ? (kp.la || 0) : 0, ba: kp ? (kp.ba || 0) : 0, lppp: 0, bppp: 0,
+          yb: kp ? (kp.yb || 0) : 0, k: (kp && kp.k) ? kp.k : "상업업무용",
+          u: (kp && kp.u) ? kp.u : "실거래 DB 미등록 (공부 입력·조회 가능)", d: "-",
           gongsiPpp: kp ? (kp.gongsiPpp || 0) : 0
         };
       } else {
         S.targetDeal = {
           addr: q, shortAddr: shortQ, sido: "서울", sg: "11650", sgName: "서초구", dn: "잠원동",
-          lat: 37.5135, lng: 127.0185, p: 0, la: 0, ba: 0, lppp: 0, bppp: 0, yb: 0, k: "상업업무용", u: "실거래 DB 미등록 (공부 확인 필요)", d: "-"
+          lat: 37.5135, lng: 127.0185, p: 0, la: kp ? (kp.la || 0) : 0, ba: kp ? (kp.ba || 0) : 0, lppp: 0, bppp: 0, yb: kp ? (kp.yb || 0) : 0, k: "상업업무용", u: (kp && kp.u) ? kp.u : "실거래 DB 미등록 (공부 입력·조회 가능)", d: "-", gongsiPpp: kp ? (kp.gongsiPpp || 0) : 0
         };
+      }
+      if (!cp && getVworldKey()) {
+        fetchVworldForTarget(q).then(function (vw) {
+          if (!vw) return;
+          if (vw.la > 0) S.targetDeal.la = vw.la;
+          if (vw.ba > 0) S.targetDeal.ba = vw.ba;
+          if (vw.yb > 0) S.targetDeal.yb = vw.yb;
+          if (vw.gongsiPpp > 0) S.targetDeal.gongsiPpp = vw.gongsiPpp;
+          if (vw.u) S.targetDeal.u = vw.u;
+          saveCustomParcel(q, {
+            la: S.targetDeal.la, ba: S.targetDeal.ba, yb: S.targetDeal.yb,
+            gongsiPpp: S.targetDeal.gongsiPpp, u: S.targetDeal.u, k: S.targetDeal.k
+          });
+          renderPanel();
+        });
       }
     }
 
@@ -536,19 +642,51 @@
       var near250 = nearbyWithin(250, 3);
       var med500 = DC.median(near500.map(function (x) { return x.deal.lppp; }));
       var med250 = DC.median(near250.map(function (x) { return x.deal.lppp; }));
+      var curVKey = getVworldKey();
+      var laPyVal = d.la ? (d.la / DC.PY).toFixed(1) : "";
+      var baPyVal = d.ba ? (d.ba / DC.PY).toFixed(1) : "";
+      var gongsiVal = d.gongsiPpp ? String(d.gongsiPpp) : "";
+      var ybVal = d.yb ? String(d.yb) : "";
       body.innerHTML =
         '<div class="ad-sec">' +
           '<div class="ad-sec-head">' +
             '<h2>대상 부동산 정보</h2>' +
-            '<button type="button" class="dc-btn" id="ov-detail-btn" style="padding:5px 10px;font-size:12px">건물 상세</button>' +
+            '<div style="display:flex;gap:6px">' +
+              '<button type="button" class="dc-btn" id="ov-edit-toggle" style="padding:5px 10px;font-size:12px">공부 입력·조회</button>' +
+              '<button type="button" class="dc-btn" id="ov-detail-btn" style="padding:5px 10px;font-size:12px">건물 상세</button>' +
+            '</div>' +
           '</div>' +
           '<div class="ad-kv-grid">' +
             '<div class="ad-kv"><span>유형 · 주용도</span><strong>' + DC.esc(d.k) + ' · ' + DC.esc(d.u || '-') + '</strong></div>' +
             '<div class="ad-kv"><span>최근 거래가</span><strong class="num">' + (d.p ? DC.fmtEokFull(d.p) + ' (' + d.d + ')' : '거래 이력 없음') + '</strong></div>' +
             '<div class="ad-kv"><span>토지 면적</span><strong class="num">' + DC.fmtArea(d.la) + '</strong></div>' +
             '<div class="ad-kv"><span>연면적</span><strong class="num">' + DC.fmtArea(d.ba) + '</strong></div>' +
-            '<div class="ad-kv"><span>토지 평단가</span><strong class="num">' + DC.fmtPpp(d.lppp) + '</strong></div>' +
+            '<div class="ad-kv"><span>개별공시지가</span><strong class="num">' + (d.gongsiPpp ? DC.fmtPpp(d.gongsiPpp) : '확인 필요') + '</strong></div>' +
             '<div class="ad-kv"><span>규모</span><strong>' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</strong></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ad-sec" id="ov-manual-box" style="' + ((d.la > 0 && !S.showManualBox) ? 'display:none;' : '') + 'border-color:var(--brand-blue);background:#f6faf7">' +
+          '<div class="ad-sec-head" style="margin-bottom:8px">' +
+            '<h3 style="font-size:14px">미등록 필지 공부 제원 입력 · 자동 조회</h3>' +
+            '<span style="font-size:11px;color:var(--muted)">총액 산출용</span>' +
+          '</div>' +
+          '<p style="font-size:11.5px;color:var(--muted);margin-bottom:10px">대지면적과 공시지가가 입력되면 가격검토·리포트에서 <b>총액(예상가격)</b>이 바로 계산됩니다.</p>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
+            '<label style="font-size:11px;font-weight:700;color:var(--fc-label)">대지면적 (평)<input id="in-la-py" type="number" step="0.1" value="' + laPyVal + '" placeholder="예: 421.3" style="width:100%;margin-top:3px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px" /></label>' +
+            '<label style="font-size:11px;font-weight:700;color:var(--fc-label)">연면적 (평)<input id="in-ba-py" type="number" step="0.1" value="' + baPyVal + '" placeholder="예: 224.4" style="width:100%;margin-top:3px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px" /></label>' +
+            '<label style="font-size:11px;font-weight:700;color:var(--fc-label)">공시지가 (만원/평)<input id="in-gongsi" type="number" step="1" value="' + gongsiVal + '" placeholder="예: 6116" style="width:100%;margin-top:3px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px" /></label>' +
+            '<label style="font-size:11px;font-weight:700;color:var(--fc-label)">준공연도<input id="in-yb" type="number" step="1" value="' + ybVal + '" placeholder="예: 1987" style="width:100%;margin-top:3px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px" /></label>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px">' +
+            '<button type="button" class="dc-btn dc-btn-navy" id="ov-save-manual" style="flex:1;height:34px;font-size:12.5px">저장 후 가격검토 →</button>' +
+          '</div>' +
+          '<div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">' +
+            '<div style="font-size:11px;font-weight:700;color:var(--brand-navy);margin-bottom:4px">국토부 브이월드(VWorld) 자동 조회 키 연동</div>' +
+            '<div style="display:flex;gap:5px">' +
+              '<input id="in-vworld-key" type="text" value="' + DC.esc(curVKey) + '" placeholder="VWorld 무료 API 키 입력 (vworld.kr)" style="flex:1;min-width:0;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px" />' +
+              '<button type="button" class="dc-btn" id="ov-save-vworld" style="height:30px;padding:0 10px;font-size:11.5px;flex-shrink:0">연동·조회</button>' +
+            '</div>' +
+            '<div id="ov-vworld-msg" style="font-size:11px;color:var(--muted);margin-top:4px">' + (curVKey ? 'VWorld 키가 저장되어 있습니다.' : '키 저장 시 토지대장·공시지가·건물 연면적을 자동 조회합니다.') + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="ad-sec">' +
@@ -570,6 +708,46 @@
           '<p style="font-size:12.5px;color:var(--muted)">주변 유사 거래 3~7건을 선택해 토지 보정 비준가격을 산출합니다.</p>' +
         '</div>';
       DC.$("#ov-detail-btn").onclick = function () { DC.openDetailModal(d); };
+      DC.$("#ov-edit-toggle").onclick = function () {
+        S.showManualBox = !S.showManualBox;
+        var box = DC.$("#ov-manual-box");
+        if (box) box.style.display = (box.style.display === "none") ? "" : "none";
+      };
+      DC.$("#ov-save-manual").onclick = function () {
+        var laPy = parseFloat(DC.$("#in-la-py").value) || 0;
+        var baPy = parseFloat(DC.$("#in-ba-py").value) || 0;
+        var gPpp = parseInt(DC.$("#in-gongsi").value, 10) || 0;
+        var yb = parseInt(DC.$("#in-yb").value, 10) || 0;
+        if (laPy > 0) d.la = Math.round(laPy * DC.PY * 10) / 10;
+        if (baPy > 0) d.ba = Math.round(baPy * DC.PY * 10) / 10;
+        if (gPpp > 0) d.gongsiPpp = gPpp;
+        if (yb > 0) d.yb = yb;
+        if (d.la > 0 && d.u && d.u.indexOf("미등록") >= 0) d.u = "직접 입력 (공부 반영)";
+        saveCustomParcel(d.addr, { la: d.la, ba: d.ba, yb: d.yb, gongsiPpp: d.gongsiPpp, u: d.u, k: d.k });
+        S.showManualBox = false;
+        S.dcCalculated = true;
+        switchTab("dealcheck");
+      };
+      DC.$("#ov-save-vworld").onclick = function () {
+        var k = (DC.$("#in-vworld-key").value || "").trim();
+        setVworldKey(k);
+        var msg = DC.$("#ov-vworld-msg");
+        if (!k) { if (msg) msg.textContent = "키가 비워졌습니다."; return; }
+        if (msg) msg.textContent = "VWorld에서 토지·건물 정보를 조회하는 중...";
+        fetchVworldForTarget(d.addr).then(function (vw) {
+          if (!vw) {
+            if (msg) msg.textContent = "조회 결과가 없거나 키/도메인 설정을 확인해 주세요.";
+            return;
+          }
+          if (vw.la > 0) d.la = vw.la;
+          if (vw.ba > 0) d.ba = vw.ba;
+          if (vw.yb > 0) d.yb = vw.yb;
+          if (vw.gongsiPpp > 0) d.gongsiPpp = vw.gongsiPpp;
+          if (vw.u) d.u = vw.u;
+          saveCustomParcel(d.addr, { la: d.la, ba: d.ba, yb: d.yb, gongsiPpp: d.gongsiPpp, u: d.u, k: d.k });
+          renderPanel();
+        });
+      };
       DC.$("#ov-go-deals").onclick = function () { switchTab("deals"); };
       DC.$("#ov-go-dc").onclick = function () { switchTab("dealcheck"); };
     } else if (S.tab === "deals") {
