@@ -54,6 +54,14 @@ def parse_jibun(jibun: str) -> tuple[str, str, str]:
     return is_san, bon, bu
 
 
+def make_pnu(dong_code: str, jibun: str) -> str:
+    """마스킹된 지번('7**')은 PNU를 만들 수 없으므로 빈 문자열(가짜 필지번호 금지)."""
+    if not dong_code or not jibun or "*" in jibun:
+        return ""
+    is_san, bon, bu = parse_jibun(jibun)
+    return f"{dong_code}{is_san}{bon}{bu}"
+
+
 def parse_amount(val: str) -> int:
     digits = "".join(ch for ch in (val or "") if ch.isdigit())
     return int(digits) if digits else 0
@@ -63,16 +71,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", nargs="*", help="YYYYMM list (default: prev month + current month)")
     ap.add_argument("--export-excel", action="store_true", help="Always export Excel even if 0 new deals")
+    ap.add_argument("--export-only", action="store_true", help="API 수집 없이 엑셀·메타만 재생성")
     args = ap.parse_args()
 
     key = os.environ.get("DATA_GO_KR_API_KEY", "").strip()
-    if not key:
+    if not key and not args.export_only:
         print("ERROR: DATA_GO_KR_API_KEY env var is missing", file=sys.stderr)
         sys.exit(2)
-    skey = urllib.parse.quote(key, safe="%")
+    skey = urllib.parse.quote(key, safe="%") if key else ""
 
     now = datetime.datetime.now()
-    if args.months:
+    if args.export_only:
+        months = []
+    elif args.months:
         months = args.months
     else:
         first_this = now.replace(day=1)
@@ -110,6 +121,7 @@ def main():
 
     added = []
     errors = 0
+    LAND_OK = ("대", "공장용지", "창고용지", "잡종지")  # 사업용 토지만(기존 DB 기준)
     for ym in months:
         for sg in sgg_codes:
             for kind, url in (("nrg", NRG_URL), ("land", LAND_URL)):
@@ -138,8 +150,7 @@ def main():
                     jibun = it.get("jibun", "").strip()
                     if not jibun:
                         continue
-                    is_san, bon, bu = parse_jibun(jibun)
-                    pnu = f"{dong_code}{is_san}{bon}{bu}"
+                    pnu = make_pnu(dong_code, jibun)
 
                     yr = int(it.get("dealYear") or ym[:4])
                     mo = int(it.get("dealMonth") or ym[4:])
@@ -158,6 +169,8 @@ def main():
                         la = round(float(it.get("plottageAr") or 0), 1)
                         ba = round(float(it.get("buildingAr") or 0), 1) or None
                     else:
+                        if (it.get("jimok") or "").strip() not in LAND_OK:
+                            continue
                         k = "토지"
                         u = ""
                         yb = 0
@@ -188,15 +201,40 @@ def main():
         with open(META_PATH, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
 
-    if added or args.export_excel:
+    # 2006~2021 장기 이력(시장분석 전용) 메타 동기화
+    hist_sum_path = os.path.join(DATA_DIR, "history", "summary.json")
+    hist_by_year = {}
+    if os.path.exists(hist_sum_path):
+        try:
+            with open(hist_sum_path, "r", encoding="utf-8") as f:
+                hs = json.load(f)
+            for y in hs.get("years", []):
+                hp = os.path.join(DATA_DIR, "history", f"deals_{y}.json")
+                if os.path.exists(hp):
+                    with open(hp, "r", encoding="utf-8") as f:
+                        hist_by_year[y] = json.load(f)
+            if hs.get("years"):
+                meta["meta"]["history"] = {
+                    "period": f"{hs['years'][0]}-01 ~ {hs['years'][-1]}-12",
+                    "count": hs.get("total", 0),
+                    "years": hs["years"],
+                    "note": "국토부 실거래가 공개시스템 대량 다운로드(지번 일부 마스킹 → PNU 없음) · 시장분석 전용",
+                }
+                with open(META_PATH, "w", encoding="utf-8") as f:
+                    json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+        except Exception as e:
+            print("HISTORY_WARN:", e, file=sys.stderr)
+
+    if added or args.export_excel or args.export_only:
         try:
             import openpyxl
             wb = openpyxl.Workbook(write_only=True)
             ws = wb.create_sheet("수도권_실거래_10억이상")
-            ws.append(["법정동코드", "PNU", "지번", "계약일", "유형", "주용도", "건축년도", "거래금액(만원)", "대지면적(㎡)", "연면적(㎡)", "거래유형", "매수주체"])
-            for yr in sorted(deals_by_year.keys()):
-                for r in deals_by_year[yr]:
-                    ws.append(r)
+            ws.append(["법정동코드", "PNU", "지번", "계약일", "유형", "주용도", "건축년도", "거래금액(만원)", "대지면적(㎡)", "연면적(㎡)", "거래유형", "매수주체", "지번공개"])
+            for yr in sorted(list(hist_by_year.keys()) + list(deals_by_year.keys())):
+                src = hist_by_year.get(yr) or deals_by_year.get(yr) or []
+                for r in src:
+                    ws.append(list(r) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]))
             os.makedirs(os.path.dirname(EXCEL_OUT), exist_ok=True)
             wb.save(EXCEL_OUT)
         except Exception as e:
@@ -208,7 +246,7 @@ def main():
         "totalDeals": meta["totalDeals"],
         "period": meta["meta"]["period"],
         "errors": errors,
-        "excel": EXCEL_OUT if (added or args.export_excel) else None
+        "excel": EXCEL_OUT if (added or args.export_excel or args.export_only) else None
     }, ensure_ascii=False))
 
 

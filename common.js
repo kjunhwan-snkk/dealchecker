@@ -321,33 +321,8 @@
         var all = [];
         yearArrays.forEach(function (arr) {
           for (var i = 0; i < arr.length; i++) {
-            var r = arr[i];
-            var dm = DC.dongMap[r[0]];
-            if (!dm) continue;
-            var price = r[7];
-            var la = r[8] || 0;
-            var ba = r[9] || 0;
-            var lppp = la > 0 ? price / (la / PY) : 0;
-            var bppp = ba > 0 ? price / (ba / PY) : 0;
-            var sidoFull = SIDO_FULL[dm.sido] || dm.sido;
-            var jibun = r[2] || "";
-            var isSan = r[1] && r[1].length >= 11 && r[1].charAt(10) === "2";
-            var jibunDisp = jibun ? ((isSan && jibun.indexOf("산") !== 0 ? "산 " : "") + jibun) : "";
-            var shortA = dm.sgName + " " + dm.name + (jibunDisp ? " " + jibunDisp : "");
-            var fullA = sidoFull + " " + shortA;
-            var deal = {
-              rid: r[0], pn: r[1], j: jibunDisp, d: r[3], ym: r[3].slice(0, 7),
-              k: r[4], u: r[5], yb: r[6] || 0, p: price, la: la, ba: ba,
-              dt: r[10], by: r[11],
-              sido: dm.sido, sg: dm.sgCode, sgName: dm.sgName, dn: dm.name,
-              lat: dm.lat, lng: dm.lng,
-              lppp: lppp, bppp: bppp,
-              shortAddr: shortA, addr: fullA
-            };
-            all.push(deal);
-            (DC.bySgg[dm.sgCode] = DC.bySgg[dm.sgCode] || []).push(deal);
-            (DC.byDong[r[0]] = DC.byDong[r[0]] || []).push(deal);
-            if (r[1]) (DC.byPnu[r[1]] = DC.byPnu[r[1]] || []).push(deal);
+            var deal = toDeal(arr[i]);
+            if (deal) all.push(deal);
           }
         });
         all.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p; });
@@ -355,6 +330,65 @@
         return DC;
       });
     return DC._dataPromise;
+  };
+
+  // 레코드 1건 → 화면용 객체. index=true면 bySgg/byDong/byPnu 색인에도 넣는다.
+  function toDeal(r, index) {
+    var dm = DC.dongMap[r[0]];
+    if (!dm) return null;
+    var price = r[7];
+    var la = r[8] || 0;
+    var ba = r[9] || 0;
+    var lppp = la > 0 ? price / (la / PY) : 0;
+    var bppp = ba > 0 ? price / (ba / PY) : 0;
+    var sidoFull = SIDO_FULL[dm.sido] || dm.sido;
+    var jibun = r[2] || "";
+    var isSan = r[1] && r[1].length >= 11 && r[1].charAt(10) === "2";
+    var jibunDisp = jibun ? ((isSan && jibun.indexOf("산") !== 0 ? "산 " : "") + jibun) : "";
+    var shortA = dm.sgName + " " + dm.name + (jibunDisp ? " " + jibunDisp : "");
+    var fullA = sidoFull + " " + shortA;
+    var deal = {
+      rid: r[0], pn: r[1] || "", j: jibunDisp, d: r[3], ym: r[3].slice(0, 7),
+      k: r[4], u: r[5], yb: r[6] || 0, p: price, la: la, ba: ba,
+      dt: r[10], by: r[11],
+      sido: dm.sido, sg: dm.sgCode, sgName: dm.sgName, dn: dm.name,
+      lat: dm.lat, lng: dm.lng,
+      lppp: lppp, bppp: bppp,
+      shortAddr: shortA, addr: fullA
+    };
+    if (index) {
+      (DC.bySgg[dm.sgCode] = DC.bySgg[dm.sgCode] || []).push(deal);
+      (DC.byDong[r[0]] = DC.byDong[r[0]] || []).push(deal);
+      if (r[1]) (DC.byPnu[r[1]] = DC.byPnu[r[1]] || []).push(deal);
+    }
+    return deal;
+  }
+
+  // 2006~2021 장기 이력(지번 마스킹 자료) — 시장분석 전용. 지도/가격검토에는 넣지 않는다.
+  DC.loadHistory = function () {
+    if (DC._histPromise) return DC._histPromise;
+    DC._histPromise = fetch("data/history/summary.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (sum) {
+        if (!sum || !Array.isArray(sum.years) || !sum.years.length) { DC.history = []; return []; }
+        return Promise.all(sum.years.map(function (y) {
+          return fetch("data/history/deals_" + y + ".json").then(function (r) { return r.ok ? r.json() : []; });
+        })).then(function (arrs) {
+          var hist = [];
+          arrs.forEach(function (arr) {
+            for (var i = 0; i < arr.length; i++) {
+              var deal = toDeal(arr[i], false);
+              if (deal) { deal.hist = 1; hist.push(deal); }
+            }
+          });
+          hist.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p; });
+          DC.history = hist;
+          DC.historyMeta = sum;
+          return hist;
+        });
+      })
+      .catch(function () { DC.history = []; return []; });
+    return DC._histPromise;
   };
 
   DC.dealLatLng = function (d) {

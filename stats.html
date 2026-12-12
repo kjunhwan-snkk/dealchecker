@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="시장분석 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612121208" />
+<link rel="stylesheet" href="styles.css?v=202612121245" />
 <style>
   .st-wrap { max-width: 1080px; margin: 0 auto; padding: 18px 14px 60px; }
   .st-top-controls {
@@ -115,6 +115,8 @@
       <button type="button" class="st-pill" data-y="2">최근 2년</button>
       <button type="button" class="st-pill" data-y="3">최근 3년</button>
       <button type="button" class="st-pill" data-y="5">최근 5년</button>
+      <button type="button" class="st-pill" data-y="10">최근 10년</button>
+      <button type="button" class="st-pill" data-all="1">전체 (2006~)</button>
       <button type="button" class="st-pill dc-yr-btn" id="st-year-btn">연도 선택 (2006~)</button>
     </div>
     <div class="st-pills" id="sido-pills">
@@ -180,7 +182,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121208"></script>
+<script src="common.js?v=202612121245"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -211,9 +213,12 @@
   function render() {
     var cut = getCutoffs(S.years);
     var isCustomYrs = !!S.selectedYears;
-    DC.$("#st-period-lbl").textContent = isCustomYrs
+    var spanYears = isCustomYrs ? Object.keys(S.selectedYears).filter(function (k) { return S.selectedYears[k]; }) : null;
+    var useHist = isCustomYrs ? spanYears.some(function (y) { return Number(y) <= 2021; }) : cut.curStart.slice(0, 4) <= "2021";
+    DC.$("#st-period-lbl").textContent = (isCustomYrs
       ? (DC.formatYearLabel(S.selectedYears) + " (10억 원 이상)")
-      : (cut.curStart + " ~ " + cut.curEnd + " (10억 원 이상)");
+      : (cut.curStart + " ~ " + cut.curEnd + " (10억 원 이상)"))
+      + (useHist ? " · 2006~2021년은 국토부 공개자료(법정동 단위)" : " · 필지 단위 정밀자료");
     var sgObj = S.sg !== "all" ? DC.sggMap[S.sg] : null;
     DC.$("#st-hero-title").textContent = (sgObj ? sgObj.name : S.sido) + " 상업용 부동산";
 
@@ -287,7 +292,7 @@
       return Math.round(DC.median(o.ppps));
     });
     var maxV = Math.max(1, Math.max.apply(null, chartVals));
-    DC.$("#st-chart-sub").textContent = "최근 " + S.years + "년 (" + months.length + "개월 전체)";
+    DC.$("#st-chart-sub").textContent = (isCustomYrs ? DC.formatYearLabel(S.selectedYears) : ("최근 " + S.years + "년")) + " (" + months.length + "개월 전체)";
     DC.$("#st-chart-title").textContent = S.chartMetric === "cnt" ? "월별 거래량" : (S.chartMetric === "sum" ? "월별 거래금액 (억)" : "월별 중위 평당가 (만원/평)");
     var chartEl = DC.$("#st-chart");
     chartEl.style.minWidth = months.length > 15 ? (months.length * 32) + "px" : "100%";
@@ -384,6 +389,15 @@
     }).join("");
   }
 
+  var allPill = DC.$("#period-pills .st-pill[data-all]");
+  if (allPill) {
+    allPill.onclick = function () {
+      S.selectedYears = DC.makeYearSet("all");
+      DC.$$("#period-pills .st-pill").forEach(function (x) { x.classList.toggle("on", x === allPill); });
+      if (stYearCtl) stYearCtl.setSelected(S.selectedYears);
+      render();
+    };
+  }
   DC.$$("#period-pills .st-pill[data-y]").forEach(function (b) {
     b.onclick = function () {
       S.years = Number(b.getAttribute("data-y"));
@@ -425,6 +439,12 @@
   });
 
   DC.loadData().then(function () {
+    return DC.loadHistory();
+  }).then(function (hist) {
+    if (hist && hist.length) {
+      DC.deals = DC.deals.concat(hist);
+      DC.historyCount = hist.length;
+    }
     populateSgDropdown();
     render();
   });

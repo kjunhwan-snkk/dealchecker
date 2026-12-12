@@ -1,0 +1,281 @@
+{
+ "years": [
+  2006,
+  2007,
+  2008,
+  2009,
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021
+ ],
+ "total": 78288,
+ "byYear": {
+  "2006": {
+   "raw": 181345,
+   "kept": 3529,
+   "masked_jibun": 3529,
+   "skip": {
+    "amount": 174521,
+    "jip": 633,
+    "jip_share": 578,
+    "jip_cancel": 0,
+    "addr": 49,
+    "no_date": 0,
+    "dup": 75,
+    "jimok": 1960
+   }
+  },
+  "2007": {
+   "raw": 180123,
+   "kept": 3914,
+   "masked_jibun": 3914,
+   "skip": {
+    "amount": 173141,
+    "jip": 975,
+    "jip_share": 257,
+    "jip_cancel": 0,
+    "addr": 61,
+    "no_date": 0,
+    "dup": 86,
+    "jimok": 1689
+   }
+  },
+  "2008": {
+   "raw": 165837,
+   "kept": 3283,
+   "masked_jibun": 3283,
+   "skip": {
+    "amount": 160000,
+    "jip": 790,
+    "jip_share": 321,
+    "jip_cancel": 0,
+    "addr": 67,
+    "no_date": 0,
+    "dup": 61,
+    "jimok": 1315
+   }
+  },
+  "2009": {
+   "raw": 173740,
+   "kept": 3876,
+   "masked_jibun": 3876,
+   "skip": {
+    "amount": 166650,
+    "jip": 850,
+    "jip_share": 338,
+    "jip_cancel": 0,
+    "addr": 39,
+    "no_date": 0,
+    "dup": 42,
+    "jimok": 1945
+   }
+  },
+  "2010": {
+   "raw": 141051,
+   "kept": 3415,
+   "masked_jibun": 3415,
+   "skip": {
+    "amount": 135244,
+    "jip": 833,
+    "jip_share": 235,
+    "jip_cancel": 0,
+    "addr": 60,
+    "no_date": 0,
+    "dup": 44,
+    "jimok": 1220
+   }
+  },
+  "2011": {
+   "raw": 148294,
+   "kept": 3670,
+   "masked_jibun": 3670,
+   "skip": {
+    "amount": 141946,
+    "jip": 1060,
+    "jip_share": 260,
+    "jip_cancel": 0,
+    "addr": 13,
+    "no_date": 0,
+    "dup": 41,
+    "jimok": 1304
+   }
+  },
+  "2012": {
+   "raw": 134720,
+   "kept": 3089,
+   "masked_jibun": 3089,
+   "skip": {
+    "amount": 129316,
+    "jip": 968,
+    "jip_share": 251,
+    "jip_cancel": 0,
+    "addr": 21,
+    "no_date": 0,
+    "dup": 36,
+    "jimok": 1039
+   }
+  },
+  "2013": {
+   "raw": 134746,
+   "kept": 3245,
+   "masked_jibun": 3245,
+   "skip": {
+    "amount": 128914,
+    "jip": 1200,
+    "jip_share": 303,
+    "jip_cancel": 0,
+    "addr": 25,
+    "no_date": 0,
+    "dup": 28,
+    "jimok": 1031
+   }
+  },
+  "2014": {
+   "raw": 154615,
+   "kept": 4147,
+   "masked_jibun": 4147,
+   "skip": {
+    "amount": 147623,
+    "jip": 1148,
+    "jip_share": 384,
+    "jip_cancel": 0,
+    "addr": 28,
+    "no_date": 0,
+    "dup": 25,
+    "jimok": 1414,
+    "api_filter": 6984
+   }
+  },
+  "2015": {
+   "raw": 192775,
+   "kept": 6276,
+   "masked_jibun": 6276,
+   "skip": {
+    "amount": 182536,
+    "jip": 1338,
+    "jip_share": 632,
+    "jip_cancel": 0,
+    "addr": 37,
+    "no_date": 0,
+    "dup": 48,
+    "jimok": 2104,
+    "api_filter": 8917
+   }
+  },
+  "2016": {
+   "raw": 205708,
+   "kept": 6625,
+   "masked_jibun": 6625,
+   "skip": {
+    "amount": 194814,
+    "jip": 1579,
+    "jip_share": 582,
+    "jip_cancel": 0,
+    "addr": 42,
+    "no_date": 0,
+    "dup": 72,
+    "jimok": 2144,
+    "api_filter": 9214
+   }
+  },
+  "2017": {
+   "raw": 217259,
+   "kept": 6144,
+   "masked_jibun": 6144,
+   "skip": {
+    "amount": 206344,
+    "jip": 1665,
+    "jip_share": 688,
+    "jip_cancel": 0,
+    "addr": 43,
+    "no_date": 0,
+    "dup": 106,
+    "jimok": 2413,
+    "api_filter": 10887
+   }
+  },
+  "2018": {
+   "raw": 222630,
+   "kept": 5614,
+   "masked_jibun": 5614,
+   "skip": {
+    "amount": 212090,
+    "jip": 1753,
+    "jip_share": 695,
+    "jip_cancel": 0,
+    "addr": 42,
+    "no_date": 0,
+    "dup": 220,
+    "jimok": 2347,
+    "api_filter": 12021
+   }
+  },
+  "2019": {
+   "raw": 197460,
+   "kept": 5404,
+   "masked_jibun": 5404,
+   "skip": {
+    "amount": 187322,
+    "jip": 1801,
+    "jip_share": 659,
+    "jip_cancel": 0,
+    "addr": 31,
+    "no_date": 0,
+    "dup": 103,
+    "jimok": 2267,
+    "api_filter": 10982
+   }
+  },
+  "2020": {
+   "raw": 238410,
+   "kept": 6992,
+   "masked_jibun": 6992,
+   "skip": {
+    "amount": 222950,
+    "jip": 2099,
+    "jip_share": 1176,
+    "jip_cancel": 1884,
+    "addr": 48,
+    "no_date": 0,
+    "dup": 60,
+    "jimok": 3341,
+    "api_filter": 13212
+   }
+  },
+  "2021": {
+   "raw": 294708,
+   "kept": 9065,
+   "masked_jibun": 9065,
+   "skip": {
+    "amount": 271997,
+    "jip": 3002,
+    "jip_share": 1996,
+    "jip_cancel": 3805,
+    "addr": 33,
+    "no_date": 0,
+    "dup": 85,
+    "jimok": 4807,
+    "api_filter": 9703
+   }
+  }
+ },
+ "source": "rt.molit.go.kr bulk CSV (상업업무용 매매·토지 매매)",
+ "filter": {
+  "minAmount": 100000,
+  "exclude": [
+   "집합",
+   "지분",
+   "해제"
+  ]
+ },
+ "note": "지번 마스킹 레코드는 PNU 없음(pnu 빈 문자열)"
+}
