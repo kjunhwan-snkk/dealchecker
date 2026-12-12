@@ -626,44 +626,59 @@
     var footUV = (footprint || []).map(toUV);
     var b = bbox(siteUV);
     var set = 1.5, depth = 5.0, aisle = 6.0, pitch = depth + aisle;
-    var num = 1, firstRow = true;
-    for (var v = b[1] + set; v + depth <= b[3] - set; v += pitch) {
-      var rowStalls = [];
-      var u = b[0] + set;
-      while (u + 2.5 <= b[2] - set) {
-        var w = (firstRow && rowStalls.length === 0) ? 3.3 : 2.5;   // 첫 구획은 장애인
-        if (u + w > b[2] - set) break;
-        var c1 = [u, v], c2 = [u + w, v], c3 = [u + w, v + depth], c4 = [u, v + depth];
-        var ctr = [u + w / 2, v + depth / 2];
-        var ok = pointInPoly(c1, siteUV) && pointInPoly(c2, siteUV) &&
-          pointInPoly(c3, siteUV) && pointInPoly(c4, siteUV) && pointInPoly(ctr, siteUV);
-        if (ok && footUV.length) {
-          if (pointInPoly(ctr, footUV) || pointInPoly(c1, footUV) || pointInPoly(c2, footUV) ||
-            pointInPoly(c3, footUV) || pointInPoly(c4, footUV)) ok = false;
-        }
-        if (ok) {
-          var xy = toXY(u + w / 2, v + depth / 2);
-          var st = {
-            n: num++, x: xy[0], y: xy[1], w: w, d: depth,
-            ang: Math.atan2(dy, dx) * 180 / Math.PI,
-            dis: firstRow && rowStalls.length === 0,
-            uv: [u, v, w, depth]
-          };
-          stalls.push(st); rowStalls.push(st);
-          u += w;
-        } else {
-          u += 2.5;
-        }
-        if (stalls.length > 160) break;
+    var num = 1, placed = [];
+    var rows = [];
+    function occupied(u, v, w) {
+      for (var i = 0; i < placed.length; i++) {
+        var q = placed[i];
+        if (Math.abs((u + w / 2) - (q.uv[0] + q.uv[2] / 2)) < (w + q.uv[2]) / 2 - 0.05 &&
+          Math.abs((v + depth / 2) - (q.uv[1] + q.uv[3] / 2)) < depth - 0.05) return true;
       }
-      if (rowStalls.length) {
-        var a1 = toXY(b[0] + set, v + depth + 3), a2 = toXY(b[2] - set, v + depth + 3);
-        rows.push({ aisleA: a1, aisleB: a2 });
-        firstRow = false;
-      }
-      if (stalls.length > 160) break;
+      return false;
     }
-    return { stalls: stalls, rows: rows };
+    function fits(u, v, w) {
+      var c1 = [u, v], c2 = [u + w, v], c3 = [u + w, v + depth], c4 = [u, v + depth];
+      var ctr = [u + w / 2, v + depth / 2];
+      if (!(pointInPoly(c1, siteUV) && pointInPoly(c2, siteUV) && pointInPoly(c3, siteUV) &&
+        pointInPoly(c4, siteUV) && pointInPoly(ctr, siteUV))) return false;
+      if (footUV.length) {
+        if (pointInPoly(ctr, footUV) || pointInPoly(c1, footUV) || pointInPoly(c2, footUV) ||
+          pointInPoly(c3, footUV) || pointInPoly(c4, footUV)) return false;
+      }
+      return !occupied(u, v, w);
+    }
+    var vLines = [], v;
+    for (v = b[1] + set; v + depth <= b[3] - set; v += pitch) vLines.push(v);
+    for (v = b[3] - set - depth; v >= b[1] + set; v -= pitch) vLines.push(v);
+    vLines.forEach(function (vv) {
+      var rowStalls = [];
+      [1, -1].forEach(function (dir) {
+        var u = dir > 0 ? b[0] + set : b[2] - set - 2.5;
+        var guard = 0;
+        while (guard++ < 200) {
+          var w = (placed.length === 0 && rowStalls.length === 0) ? 3.3 : 2.5;
+          var uu = dir > 0 ? u : u - (w - 2.5);
+          if (uu < b[0] + set - 0.01 || uu + w > b[2] - set + 0.01) break;
+          if (fits(uu, vv, w)) {
+            var xy = toXY(uu + w / 2, vv + depth / 2);
+            var st = {
+              n: num++, x: xy[0], y: xy[1], w: w, d: depth,
+              ang: Math.atan2(dy, dx) * 180 / Math.PI,
+              dis: placed.length === 0 && rowStalls.length === 0,
+              uv: [uu, vv, w, depth]
+            };
+            placed.push(st); rowStalls.push(st);
+            u += dir > 0 ? w : -w;
+          } else {
+            u += dir > 0 ? 2.5 : -2.5;
+          }
+        }
+      });
+      if (rowStalls.length) {
+        rows.push({ aisleA: toXY(b[0] + set, vv + depth + 3), aisleB: toXY(b[2] - set, vv + depth + 3) });
+      }
+    });
+    return { stalls: placed, rows: rows };
   }
 
   /* ---------------- 렌더 ---------------- */
