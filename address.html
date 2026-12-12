@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="주소 요약 및 가격검토 · 실거래 분석" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612121405" />
+<link rel="stylesheet" href="styles.css?v=202612121610" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -206,6 +206,9 @@
     <div class="ad-panel-head">
       <div class="ad-kicker">선택한 대상지</div>
       <h1 class="ad-title" id="ad-h1">불러오는 중...</h1>
+      <div style="margin-top:8px">
+        <a class="dc-btn dc-btn-navy" id="ad-vol-link" href="volume.html" style="height:29px;padding:0 11px;font-size:11.5px">볼륨스터디로 규모 검토 →</a>
+      </div>
       <div class="ad-tabs" role="tablist">
         <button type="button" class="ad-tab on" data-tab="overview">대상지</button>
         <button type="button" class="ad-tab" data-tab="deals">실거래</button>
@@ -218,7 +221,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612121422"></script>
+<script src="common.js?v=202612121610"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -597,6 +600,11 @@
 
     DC.$("#ad-h1").textContent = S.addr;
     DC.$("#ad-search-input").value = S.addr;
+    var volLink = DC.$("#ad-vol-link");
+    if (volLink) {
+      volLink.href = "volume.html?address=" + encodeURIComponent(S.addr) +
+        (S.explicitLat && S.explicitLng ? "&lat=" + S.explicitLat + "&lng=" + S.explicitLng : "");
+    }
     DC.renderNav(S.tab === "dealcheck" ? "dealcheck" : "transactions", S.addr);
 
     return new Promise(function (resolve) {

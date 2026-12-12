@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="실거래 분석" />
 <meta property="og:description" content="서울·경기·인천 상업용 부동산 실거래 및 가격 검토" />
-<link rel="stylesheet" href="styles.css?v=202612121355" />
+<link rel="stylesheet" href="styles.css?v=202612121610" />
 <style>
   .home-wrap { max-width: 980px; margin: 0 auto; padding: 24px 14px 56px; }
   .home-hero {
@@ -47,6 +47,43 @@
     padding: 4px 11px; border-radius: 999px; cursor: pointer;
   }
   .home-ex-chip:hover { background: var(--brand-blue); color: #fff; }
+
+  /* 볼륨스터디α 밴드 */
+  .vol-band {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    background: linear-gradient(120deg, #112b23 0%, #0b4d2e 62%, #006839 100%);
+    border-radius: 18px; padding: 20px 22px; box-shadow: var(--shadow); margin-top: 14px;
+  }
+  .vol-band-ico {
+    width: 54px; height: 54px; border-radius: 14px; flex-shrink: 0;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+    display: flex; align-items: center; justify-content: center; color: #cce3d6;
+  }
+  .vol-band-txt { flex: 1 1 320px; min-width: 0; }
+  .vol-band-kicker { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7ec9a2; }
+  .vol-band h2 { font-size: 19px; font-weight: 800; color: #fff; letter-spacing: -0.03em; margin-top: 3px; }
+  .vol-band p { font-size: 12.5px; color: #cce3d6; margin-top: 5px; line-height: 1.5; }
+  .vol-band ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; list-style: none; }
+  .vol-band li {
+    font-size: 11px; font-weight: 600; color: #e6f2ec;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16);
+    padding: 3px 9px; border-radius: 999px;
+  }
+  .vol-band-go {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+    height: 40px; padding: 0 18px; border-radius: 11px;
+    background: #e6f2ec; color: #112b23; font-size: 13px; font-weight: 800;
+  }
+  @media (max-width: 640px) {
+    .vol-band { padding: 14px; gap: 12px; border-radius: 14px; margin-top: 10px; }
+    .vol-band-ico { width: 38px; height: 38px; border-radius: 10px; }
+    .vol-band-ico svg { width: 20px; height: 20px; }
+    .vol-band h2 { font-size: 15px; }
+    .vol-band p { font-size: 11px; }
+    .vol-band ul { gap: 4px; }
+    .vol-band li { font-size: 9.5px; padding: 2px 7px; }
+    .vol-band-go { height: 34px; padding: 0 14px; font-size: 12px; width: 100%; justify-content: center; }
+  }
 
   .sec-head {
     display: flex; align-items: flex-end; justify-content: space-between;
@@ -128,6 +165,21 @@
     </div>
   </section>
 
+  <a class="vol-band" href="volume.html">
+    <div class="vol-band-ico">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg>
+    </div>
+    <div class="vol-band-txt">
+      <div class="vol-band-kicker">VOLUME STUDY α</div>
+      <h2>볼륨스터디α — 건축 가능 규모 사전검토</h2>
+      <p>필지의 용도지역·건폐율·용적률·주차 기준으로 건축 규모와 사업수지를 한 화면에서 검토합니다.</p>
+      <ul>
+        <li>건축 가능 규모</li><li>주차 배치</li><li>3D 매스</li><li>사업수지</li>
+      </ul>
+    </div>
+    <span class="vol-band-go">규모 검토하기 →</span>
+  </a>
+
   <section class="feat-grid-3">
     <a class="feat-card" href="transactions.html">
       <div>
@@ -185,7 +237,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121400"></script>
+<script src="common.js?v=202612121610"></script>
 <script>
 (function () {
   DC.renderNav("home");

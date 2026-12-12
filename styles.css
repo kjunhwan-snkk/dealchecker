@@ -108,6 +108,7 @@ button, input, select { font-family: inherit; }
   font-weight: 700;
 }
 .dc-menu a svg { width: 14px; height: 14px; flex-shrink: 0; opacity: .82; }
+.dc-menu a .nav-short { display: none; }
 .dc-nav-right {
   display: flex; align-items: center; gap: 8px; flex-shrink: 0;
 }
@@ -121,15 +122,17 @@ button, input, select { font-family: inherit; }
   letter-spacing: -0.01em; white-space: nowrap;
 }
 @media (max-width: 640px) {
-  .dc-nav { padding: 0 10px; }
-  .dc-nav-left { gap: 6px; }
-  .dc-logo-title { font-size: 13.5px; }
+  .dc-nav { padding: 0 8px; }
+  .dc-nav-left { gap: 4px; }
+  .dc-logo-title { font-size: 12.5px; }
   .dc-logo-sub { display: none; }
-  .dc-menu { gap: 2px; }
-  .dc-menu a { padding: 0 6px; font-size: 11.5px; height: 28px; }
+  .dc-menu { gap: 1px; }
+  .dc-menu a { padding: 0 5px; font-size: 11px; height: 28px; }
   .dc-menu a svg { display: none; }
+  .dc-menu a .nav-full { display: none; }
+  .dc-menu a .nav-short { display: inline; }
   .dc-badge-pill { display: none; }
-  .dc-by-credit { font-size: 10px; }
+  .dc-by-credit { font-size: 9.5px; }
 }
 
 /* ========== Common Cards / Badges / Buttons ========== */

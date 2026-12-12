@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>볼륨스터디α · 실거래 분석</title>
+<meta property="og:site_name" content="실거래 분석" />
+<meta property="og:title" content="볼륨스터디α · 실거래 분석" />
+<meta property="og:description" content="필지의 용도지역·건폐율·용적률·주차 기준으로 건축 가능 규모, 주차 배치, 3D 매스, 사업수지를 한 화면에서 검토합니다." />
+<link rel="stylesheet" href="styles.css?v=202612121610" />
+<link rel="stylesheet" href="volume.css?v=202612121610" />
+</head>
+<body>
+<nav id="dc-nav"></nav>
+
+<main class="vs-wrap">
+  <!-- ===== 검색 / 요약 ===== -->
+  <section class="vs-head vs-noprint">
+    <div class="vs-head-top">
+      <div style="min-width:0">
+        <span class="vs-kicker">VOLUME STUDY α · 건축 규모 사전검토</span>
+        <h1 class="vs-h1" id="vs-title">필지를 선택하면 건축 가능 규모를 계산합니다</h1>
+        <p class="vs-sub" id="vs-sub">용도지역·건폐율·용적률·주차 기준으로 지상·지하 규모, 층별 면적, 주차 배치, 3D 매스, 사업수지를 한 번에 검토합니다.</p>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
+        <button type="button" class="dc-btn" id="vs-print">PDF · 인쇄</button>
+        <button type="button" class="dc-btn dc-btn-navy" id="vs-save">검토안 저장</button>
+      </div>
+    </div>
+
+    <form class="vs-search" id="vs-search-form">
+      <div class="vs-search-wrap dc-search-wrap">
+        <input type="text" id="vs-search-input" placeholder="도로명·지번 주소 (예: 서울특별시 서초구 잠원동 28-6)" autocomplete="off" />
+        <div class="dc-suggest" id="vs-suggest" hidden></div>
+      </div>
+      <button type="submit" class="dc-btn dc-btn-blue" id="vs-search-btn">필지 확인</button>
+    </form>
+    <div class="vs-search" style="margin-top:8px;gap:6px" id="vs-examples">
+      <span style="font-size:11px;color:var(--muted);font-weight:600">예시</span>
+      <button type="button" class="dc-chip gray" data-addr="서울특별시 서초구 잠원동 28-6" style="cursor:pointer;border:1px solid var(--line);background:#fff;height:24px">서초구 잠원동 28-6</button>
+      <button type="button" class="dc-chip gray" data-addr="서울특별시 강남구 신사동 548-5" style="cursor:pointer;border:1px solid var(--line);background:#fff;height:24px">강남구 신사동 548-5</button>
+    </div>
+
+    <div class="vs-kpis" id="vs-kpis">
+      <div class="vs-kpi"><span>대지면적</span><strong>-</strong></div>
+      <div class="vs-kpi"><span>건축면적</span><strong>-</strong></div>
+      <div class="vs-kpi"><span>연면적</span><strong>-</strong></div>
+      <div class="vs-kpi"><span>용적률</span><strong>-</strong></div>
+      <div class="vs-kpi"><span>건폐율</span><strong>-</strong></div>
+      <div class="vs-kpi"><span>주차</span><strong>-</strong></div>
+    </div>
+  </section>
+
+  <div class="vs-alert vs-noprint" id="vs-status" hidden><span>ⓘ</span><div id="vs-status-msg"></div></div>
+
+  <div class="vs-grid">
+    <!-- ===== 좌: 대상지 정보 ===== -->
+    <div class="vs-col vs-col-left">
+      <section class="vs-card">
+        <div class="vs-card-head"><h2>대상지 정보</h2><span class="vs-mini" id="vs-src">VWorld</span></div>
+        <div class="vs-tabs" data-tabs="land">
+          <button type="button" class="on" data-tab="land">토지</button>
+          <button type="button" data-tab="building">건축 개요</button>
+          <button type="button" data-tab="reason">제안 근거</button>
+        </div>
+        <div class="vs-card-body">
+          <div class="vs-panel on" data-panel="land" id="vs-panel-land">
+            <div class="vs-loading"><span class="vs-spin"></span>주소를 검색하면 토지 정보를 조회합니다.</div>
+          </div>
+          <div class="vs-panel" data-panel="building" id="vs-panel-building"></div>
+          <div class="vs-panel" data-panel="reason" id="vs-panel-reason"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== 중앙: 볼륨 미리보기 ===== -->
+    <div class="vs-col vs-col-center">
+      <section class="vs-card vs-viewer">
+        <div class="vs-viewer-head">
+          <h2>볼륨 미리보기</h2>
+          <div class="vs-vtabs" id="vs-views">
+            <button type="button" data-view="map">지적도</button>
+            <button type="button" class="on" data-view="plan">2D 배치</button>
+            <button type="button" data-view="parking">주차 배치</button>
+            <button type="button" data-view="3d">3D 조립</button>
+          </div>
+        </div>
+        <div class="vs-canvas-wrap" id="vs-stage">
+          <div id="vs-map" hidden></div>
+          <svg id="vs-svg" viewBox="0 0 800 520" role="img" aria-label="배치도"></svg>
+          <div id="vs-3d" hidden></div>
+          <div class="vs-badge-roof" id="vs-stage-badge">필지를 선택하세요</div>
+          <div class="vs-north">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l5 15-5-4-5 4 5-15z"/></svg>
+            <span>N</span>
+          </div>
+          <div class="vs-zoomtools vs-noprint">
+            <button type="button" id="vs-zoom-in" aria-label="확대">＋</button>
+            <button type="button" id="vs-zoom-out" aria-label="축소">－</button>
+            <button type="button" id="vs-zoom-fit" aria-label="전체 맞춤" style="font-size:10px">⤢</button>
+          </div>
+          <div class="vs-3d-hint" id="vs-3d-hint" hidden>드래그 회전 · 휠/핀치 확대 · 두 손가락 이동</div>
+        </div>
+        <div class="vs-viewer-foot">
+          <div class="vs-legend">
+            <span><i style="background:#7ec9a2"></i>대지 경계</span>
+            <span><i style="background:#cfe0d5"></i>건축 바닥</span>
+            <span><i style="background:#2f7fd0"></i>코어</span>
+            <span><i style="background:#d9a441"></i>주차</span>
+            <span><i style="background:#a2594b"></i>진입/리프트</span>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:#a9c4b7;font-weight:600" id="vs-floor-wrap">
+            확인할 층 <input type="range" id="vs-floor" min="1" max="10" value="1" style="width:96px" /> <b id="vs-floor-lbl" style="color:#e6f2ec">1F</b>
+          </label>
+        </div>
+      </section>
+
+      <!-- 면적표 -->
+      <section class="vs-card" id="vs-area-card">
+        <div class="vs-card-head">
+          <h2>층별 면적표</h2>
+          <span class="vs-mini" id="vs-area-sum">전용 + 층공용 + 주차·설비 = 층전체</span>
+        </div>
+        <div class="vs-card-body vs-table-wrap" id="vs-area-table">
+          <div class="vs-empty">필지를 선택하면 층별 면적을 계산합니다.</div>
+        </div>
+      </section>
+
+      <!-- 사업수지 -->
+      <section class="vs-card" id="vs-biz-card">
+        <div class="vs-card-head">
+          <h2>간단 사업수지</h2>
+          <span class="vs-mini">입력 즉시 재계산 · 단위 억원</span>
+        </div>
+        <div class="vs-card-body">
+          <div class="vs-biz">
+            <div>
+              <div class="vs-biz-kpis" id="vs-biz-kpis">
+                <div class="vs-biz-kpi"><span>총사업비</span><strong>-</strong></div>
+                <div class="vs-biz-kpi"><span>필요 자기자금</span><strong>-</strong></div>
+                <div class="vs-biz-kpi dark"><span>예상 사업이익</span><strong>-</strong></div>
+              </div>
+              <div class="vs-row" style="margin-bottom:8px">
+                <div class="vs-field"><label>토지·건물 매입가 <span class="unit">억원</span></label><input type="number" id="biz-buy" step="1" min="0" placeholder="0" /></div>
+                <div class="vs-field"><label>건축공사비 <span class="unit">만원/평</span></label><input type="number" id="biz-unit" step="50" min="0" value="1200" /></div>
+                <div class="vs-field"><label>예상 매각가 <span class="unit">억원</span></label><input type="number" id="biz-sell" step="1" min="0" placeholder="0" /></div>
+              </div>
+              <div class="vs-row" style="margin-bottom:8px">
+                <div class="vs-field"><label>대출금액 <span class="unit">억원</span></label><input type="number" id="biz-loan" step="1" min="0" value="0" /></div>
+                <div class="vs-field"><label>대출금리 <span class="unit">%</span></label><input type="number" id="biz-rate" step="0.1" min="0" value="5.0" /></div>
+                <div class="vs-field"><label>사업기간 <span class="unit">개월</span></label><input type="number" id="biz-months" step="1" min="0" value="24" /></div>
+              </div>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px">
+                <label class="vs-check"><input type="checkbox" id="biz-vat" checked /> 매입 취득세 등 4.6% 반영</label>
+                <label class="vs-check"><input type="checkbox" id="biz-fee" checked /> 신축 원시취득세 3.16% 반영</label>
+                <label class="vs-check"><input type="checkbox" id="biz-broker" checked /> 중개·법무 1.1% 반영</label>
+              </div>
+              <details class="vs-detail vs-noprint">
+                <summary>세부 단가·비용률 조정</summary>
+                <div class="vs-row" style="margin-top:6px">
+                  <div class="vs-field"><label>매입 취득세율 <span class="unit">%</span></label><input type="number" id="biz-tax-buy" step="0.1" value="4.6" /></div>
+                  <div class="vs-field"><label>매입 중개·법무 <span class="unit">%</span></label><input type="number" id="biz-rate-broker" step="0.1" value="1.1" /></div>
+                  <div class="vs-field"><label>신축 취득세율 <span class="unit">%</span></label><input type="number" id="biz-tax-new" step="0.1" value="3.16" /></div>
+                </div>
+                <div class="vs-row" style="margin-top:6px">
+                  <div class="vs-field"><label>공사 예비비 <span class="unit">%</span></label><input type="number" id="biz-reserve" step="0.5" value="5" /></div>
+                  <div class="vs-field"><label>매각 비용률 <span class="unit">%</span></label><input type="number" id="biz-sellcost" step="0.1" value="1.0" /></div>
+                  <div class="vs-field"><label>차량 리프트 <span class="unit">억원</span></label><input type="number" id="biz-lift" step="0.1" value="1.8" /></div>
+                </div>
+                <p class="vs-note">취득세율은 비주택 일반 기준(취득세 4% + 지방교육세 0.4% + 농어촌특별세 0.2%)입니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 별도 검토 사항입니다.</p>
+              </details>
+            </div>
+            <div class="vs-table-wrap" id="vs-biz-table"></div>
+          </div>
+          <p class="vs-note" id="vs-biz-note">매입가·매각가를 입력하면 총사업비·자기자금·사업이익·수익률을 계산합니다. 공사비는 지상 연면적과 지하 굴착 환산면적으로 산정합니다.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== 우: 시뮬레이션 조건 ===== -->
+    <div class="vs-col vs-col-right">
+      <section class="vs-card">
+        <div class="vs-card-head"><h2>시뮬레이션 조건</h2><span class="vs-mini" id="vs-params-sum">-</span></div>
+        <div class="vs-tabs" data-tabs="sim">
+          <button type="button" class="on" data-tab="scale">규모</button>
+          <button type="button" data-tab="use">용도</button>
+          <button type="button" data-tab="law">법규</button>
+          <button type="button" data-tab="park">주차</button>
+          <button type="button" data-tab="core">층고·코어</button>
+        </div>
+        <div class="vs-card-body" style="max-height:640px;overflow-y:auto">
+          <div class="vs-panel on" data-panel="scale" id="vs-panel-scale"></div>
+          <div class="vs-panel" data-panel="use" id="vs-panel-use"></div>
+          <div class="vs-panel" data-panel="law" id="vs-panel-law"></div>
+          <div class="vs-panel" data-panel="park" id="vs-panel-park"></div>
+          <div class="vs-panel" data-panel="core" id="vs-panel-core"></div>
+        </div>
+        <div class="vs-applybar vs-noprint">
+          <button type="button" class="dc-btn" id="vs-reset">기본안 복원</button>
+          <button type="button" class="dc-btn dc-btn-navy" id="vs-apply">적용</button>
+        </div>
+      </section>
+
+      <section class="vs-card vs-noprint">
+        <div class="vs-card-head"><h2>검토 이력</h2><span class="vs-mini">이 브라우저에 저장</span></div>
+        <div class="vs-card-body" id="vs-history">
+          <div class="vs-empty">저장된 검토안이 없습니다.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 인쇄용 요약 -->
+  <section class="vs-printonly" id="vs-print-summary"></section>
+</main>
+
+<script src="common.js?v=202612121610"></script>
+<script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
+<script src="volume.js?v=202612121610"></script>
+</body>
+</html>
