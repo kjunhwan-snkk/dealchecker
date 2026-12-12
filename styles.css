@@ -136,6 +136,16 @@ button, input, select { font-family: inherit; }
   .dc-badge-pill { display: none; }
   .dc-by-credit { font-size: 9.5px; }
 }
+@media (max-width: 430px) {
+  .dc-nav { padding: 0 6px; }
+  .dc-nav-left { gap: 3px; }
+  .dc-logo svg { width: 22px !important; height: 22px !important; }
+  .dc-logo-title { font-size: 11px; }
+  .dc-logo { gap: 5px !important; }
+  .dc-menu { gap: 0; }
+  .dc-menu a { padding: 0 4px; font-size: 10.5px; height: 26px; border-radius: 6px; gap: 3px; }
+  .dc-by-credit { display: none; }
+}
 
 /* ========== Common Cards / Badges / Buttons ========== */
 .dc-card {

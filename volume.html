@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>볼륨스터디α · 실거래 분석</title>
+<title>규모검토 · 실거래 분석</title>
 <meta property="og:site_name" content="실거래 분석" />
-<meta property="og:title" content="볼륨스터디α · 실거래 분석" />
+<meta property="og:title" content="규모검토 · 실거래 분석" />
 <meta property="og:description" content="필지의 용도지역·건폐율·용적률·주차 기준으로 건축 가능 규모, 주차 배치, 3D 매스, 사업수지를 한 화면에서 검토합니다." />
-<link rel="stylesheet" href="styles.css?v=202612122230" />
-<link rel="stylesheet" href="volume.css?v=202612122230" />
+<link rel="stylesheet" href="styles.css?v=202612121605" />
+<link rel="stylesheet" href="volume.css?v=202612121605" />
 </head>
 <body>
 <nav id="dc-nav"></nav>
@@ -21,7 +21,7 @@
   <section class="vs-head vs-noprint">
     <div class="vs-head-top">
       <div style="min-width:0">
-        <span class="vs-kicker">VOLUME STUDY α · 건축 규모 사전검토</span>
+        <span class="vs-kicker">규모검토 · 건축 규모 사전검토</span>
         <h1 class="vs-h1" id="vs-title">필지를 선택하면 건축 가능 규모를 계산합니다</h1>
         <p class="vs-sub" id="vs-sub">용도지역·건폐율·용적률·주차 기준으로 지상·지하 규모, 층별 면적, 주차 배치, 3D 매스, 사업수지를 한 번에 검토합니다.</p>
       </div>
@@ -43,6 +43,15 @@
       <button type="button" class="dc-chip gray" data-addr="서울특별시 서초구 잠원동 28-6" style="cursor:pointer;border:1px solid var(--line);background:#fff;height:24px">서초구 잠원동 28-6</button>
       <button type="button" class="dc-chip gray" data-addr="서울특별시 강남구 신사동 548-5" style="cursor:pointer;border:1px solid var(--line);background:#fff;height:24px">강남구 신사동 548-5</button>
     </div>
+
+    <div class="vs-usebar" id="vs-usebar">
+      <div class="vs-usebar-l">
+        <label for="vs-mainuse">용도</label>
+        <select id="vs-mainuse" aria-label="용도 선택"></select>
+      </div>
+      <div class="vs-usebar-meta" id="vs-usebar-meta"></div>
+    </div>
+    <div class="vs-notice" id="vs-notice" hidden></div>
 
     <div class="vs-kpis" id="vs-kpis">
       <div class="vs-kpi"><span>대지면적</span><strong>-</strong></div>
@@ -76,11 +85,11 @@
       </section>
     </div>
 
-    <!-- ===== 중앙: 볼륨 미리보기 ===== -->
+    <!-- ===== 중앙: 규모 미리보기 ===== -->
     <div class="vs-col vs-col-center">
       <section class="vs-card vs-viewer">
         <div class="vs-viewer-head">
-          <h2>볼륨 미리보기</h2>
+          <h2>규모 미리보기</h2>
           <div class="vs-vtabs" id="vs-views">
             <button type="button" data-view="map">지적도</button>
             <button type="button" class="on" data-view="plan">2D 배치</button>
@@ -107,13 +116,13 @@
         <div class="vs-viewer-foot">
           <div class="vs-legend">
             <span><i style="background:#7ec9a2"></i>대지 경계</span>
-            <span><i style="background:#cfe0d5"></i>건축 바닥</span>
+            <span><i id="vs-legend-floor" style="background:#9ec7b3"></i>건축 바닥</span>
             <span><i style="background:#2f7fd0"></i>코어</span>
             <span><i style="background:#d9a441"></i>주차</span>
             <span><i style="background:#a2594b"></i>진입/리프트</span>
           </div>
           <label style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:#a9c4b7;font-weight:600" id="vs-floor-wrap">
-            확인할 층 <input type="range" id="vs-floor" min="1" max="10" value="1" style="width:96px" /> <b id="vs-floor-lbl" style="color:#e6f2ec">1F</b>
+            확인할 층 <input type="range" id="vs-floor" min="1" max="40" value="1" style="width:96px" /> <b id="vs-floor-lbl" style="color:#e6f2ec">1F</b>
           </label>
         </div>
       </section>
@@ -215,8 +224,8 @@
 
 </main>
 
-<script src="common.js?v=202612122230"></script>
+<script src="common.js?v=202612121605"></script>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
-<script src="volume.js?v=202612122230"></script>
+<script src="volume.js?v=202612121605"></script>
 </body>
 </html>

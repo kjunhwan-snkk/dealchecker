@@ -1,7 +1,7 @@
 /* =========================================================================
-   볼륨스터디α — 필지 건축규모 사전검토
-   구성: VWorld 조회 → 용도지역/법정 상한 → 규모·층별면적 계산 → 2D/3D/주차 도면
-        → 사업수지 → 검토이력(localStorage) → 인쇄
+   규모검토 — 필지 건축규모 사전검토
+   구성: VWorld 조회 → 용도지역 상한(서울시 조례·법정·지구단위) → 용도 프리셋
+        → 규모·층별면적 계산 → 2D/3D/주차 도면 → 사업수지 → 검토이력 → 인쇄
    ========================================================================= */
 (function (window, document) {
   "use strict";
@@ -11,7 +11,9 @@
   var LS_HIST = "dc_volume_history_v1";
   var LS_PARAM = "dc_volume_params_v1";
 
-  /* ---- 용도지역 법정 상한 (국토의 계획 및 이용에 관한 법률 시행령 제85조) ---- */
+  /* ---- 용도지역 상한 ----
+     ZONE = 국토의 계획 및 이용에 관한 법률 시행령 제85조 법정 상한
+     SEOUL_ZONE = 서울특별시 도시계획 조례 제55조(용적률)·제46조(건폐율) 기준 */
   var ZONE = {
     "제1종전용주거지역": { bcr: 50, far: 100 },
     "제2종전용주거지역": { bcr: 50, far: 150 },
@@ -35,23 +37,154 @@
     "농림지역": { bcr: 20, far: 100 },
     "자연환경보전지역": { bcr: 20, far: 80 }
   };
+  var SEOUL_ZONE = {
+    "제1종전용주거지역": { bcr: 50, far: 100 },
+    "제2종전용주거지역": { bcr: 50, far: 120 },
+    "제1종일반주거지역": { bcr: 60, far: 150 },
+    "제2종일반주거지역": { bcr: 60, far: 200 },
+    "제3종일반주거지역": { bcr: 50, far: 250 },
+    "준주거지역": { bcr: 60, far: 400 },
+    "중심상업지역": { bcr: 60, far: 1000 },
+    "일반상업지역": { bcr: 60, far: 800 },
+    "근린상업지역": { bcr: 60, far: 600 },
+    "유통상업지역": { bcr: 60, far: 600 },
+    "전용공업지역": { bcr: 60, far: 200 },
+    "일반공업지역": { bcr: 60, far: 200 },
+    "준공업지역": { bcr: 60, far: 400 },
+    "보전녹지지역": { bcr: 20, far: 50 },
+    "생산녹지지역": { bcr: 20, far: 50 },
+    "자연녹지지역": { bcr: 20, far: 50 },
+    "계획관리지역": { bcr: 40, far: 100 },
+    "생산관리지역": { bcr: 20, far: 80 },
+    "보전관리지역": { bcr: 20, far: 80 },
+    "농림지역": { bcr: 20, far: 100 },
+    "자연환경보전지역": { bcr: 20, far: 80 }
+  };
 
-  /* ---- 주차 간이 산정 기준 (서울시 주차장 설치 및 관리 조례 별표2 축약) ---- */
+  /* ---- 주차 산정 기준 (서울시 주차장 설치 및 관리 조례 별표2) ----
+     근생·숙박 134㎡/대, 일반업무·판매 100㎡/대, 주거는 세대·호실 기준 */
   var USE_LIST = [
-    { k: "판매시설", rate: 200 },
-    { k: "제2종근생(일반음식점)", rate: 200 },
-    { k: "제1종근생(의원)", rate: 300 },
-    { k: "제2종근생(사진관)", rate: 200 },
-    { k: "업무시설(사무소)", rate: 200 },
-    { k: "숙박시설", rate: 200 },
-    { k: "문화집회시설", rate: 150 },
-    { k: "의료시설", rate: 150 },
+    { k: "근생(소매)", rate: 134 },
+    { k: "근생(음식점)", rate: 134 },
+    { k: "근생(의원)", rate: 134 },
+    { k: "업무시설(사무소)", rate: 100 },
+    { k: "판매시설", rate: 100 },
+    { k: "숙박시설", rate: 134 },
+    { k: "공동주택(세대)", rate: 0, dwell: "housing" },
+    { k: "오피스텔(호실)", rate: 0, dwell: "officetel" },
+    { k: "문화집회시설", rate: 100 },
+    { k: "의료시설", rate: 100 },
     { k: "교육연구시설", rate: 200 },
     { k: "공장", rate: 300 },
-    { k: "창고시설", rate: 400 }
+    { k: "창고시설", rate: 267 }
   ];
-  var USE_RATE = {};
-  USE_LIST.forEach(function (u) { USE_RATE[u.k] = u.rate; });
+  var USE_RATE = {}, USE_ITEM = {};
+  USE_LIST.forEach(function (u) { USE_RATE[u.k] = u.rate; USE_ITEM[u.k] = u; });
+
+  /* ---- 용도 프리셋: 선택 한 번으로 층고·코어율·매스·주차·단가를 전환 ---- */
+  var MAIN_USE = {
+    retail: {
+      label: "근린생활시설 (리테일·상가)", short: "근생",
+      f1: 4.5, fh: 3.8, b1: 3.8, b2: 3.5,
+      core: 0.035, coreMin: 24, coreType: "simple",
+      low: 2, upper: 88, basement: 82,
+      rgb: "216,196,150", c3d: 0xc9a86a, c3dSel: 0xefdfc0,
+      eff: 0.62, cost: 1300, sale: 3000, rent: "월 4.5~6.5만원/㎡",
+      park: "근생 134㎡/대",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push(f === 1 ? "근생(소매)" : f <= 2 ? "근생(음식점)" : f <= 4 ? "근생(의원)" : "근생(소매)");
+        return a;
+      }
+    },
+    office: {
+      label: "업무시설 (오피스)", short: "업무",
+      f1: 5.0, fh: 3.9, b1: 4.2, b2: 3.8,
+      core: 0.075, coreMin: 60, coreType: "large",
+      low: 1, upper: 100, basement: 85,
+      rgb: "160,190,209", c3d: 0x8fb3c9, c3dSel: 0xe2f2f8,
+      eff: 0.68, cost: 1500, sale: 3200, rent: "월 3.0~4.2만원/㎡",
+      park: "업무 100㎡/대",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push(f === 1 ? "근생(소매)" : "업무시설(사무소)");
+        return a;
+      }
+    },
+    mixed: {
+      label: "복합 (저층 근생 + 상층 업무)", short: "복합",
+      f1: 4.8, fh: 3.9, b1: 4.0, b2: 3.6,
+      core: 0.06, coreMin: 40, coreType: "large",
+      low: 2, upper: 82, basement: 84,
+      rgb: "158,199,179", c3d: 0x9ec7b3, c3dSel: 0xdff0e7,
+      eff: 0.65, cost: 1450, sale: 3300, rent: "근생 5.0 · 업무 3.6만원/㎡",
+      park: "근생 134 · 업무 100㎡/대",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push(f <= 2 ? "근생(소매)" : f === 3 ? "근생(음식점)" : "업무시설(사무소)");
+        return a;
+      }
+    },
+    housing: {
+      label: "공동주택 (아파트·다세대)", short: "공동주택",
+      f1: 3.6, fh: 3.0, b1: 3.5, b2: 3.3,
+      core: 0.045, coreMin: 30, coreType: "normal",
+      low: 1, upper: 78, basement: 88,
+      rgb: "216,195,160", c3d: 0xd8c3a0, c3dSel: 0xf2e8d4,
+      eff: 0.65, hh: 84.9, hhPer: 1.0, dwellLabel: "공동주택",
+      cost: 1100, sale: 3500, rent: "분양·전세 중심",
+      park: "세대당 1대 (전용 60㎡ 초과)",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push("공동주택(세대)");
+        return a;
+      }
+    },
+    officetel: {
+      label: "오피스텔 (주거·업무형)", short: "오피스텔",
+      f1: 3.6, fh: 3.0, b1: 3.5, b2: 3.3,
+      core: 0.05, coreMin: 30, coreType: "normal",
+      low: 1, upper: 80, basement: 86,
+      rgb: "168,198,201", c3d: 0xa8c6c9, c3dSel: 0xe3f2f3,
+      eff: 0.55, hh: 45, hhPer: 0.8, dwellLabel: "오피스텔",
+      cost: 1150, sale: 2400, rent: "월 2.2~3.2만원/㎡",
+      park: "호실당 0.8대 (전용 30~60㎡)",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push(f === 1 ? "근생(소매)" : "오피스텔(호실)");
+        return a;
+      }
+    },
+    hotel: {
+      label: "숙박시설 (호텔·생활숙박)", short: "숙박",
+      f1: 4.5, fh: 3.4, b1: 4.0, b2: 3.6,
+      core: 0.08, coreMin: 45, coreType: "large",
+      low: 1, upper: 90, basement: 85,
+      rgb: "183,158,201", c3d: 0xb79ec9, c3dSel: 0xeadff5,
+      eff: 0.60, cost: 1600, sale: 3000, rent: "객실 단가 기준 별도",
+      park: "숙박 134㎡/대",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push(f === 1 ? "근생(음식점)" : "숙박시설");
+        return a;
+      }
+    },
+    sales: {
+      label: "판매시설 (대형 리테일)", short: "판매",
+      f1: 5.0, fh: 4.5, b1: 3.8, b2: 3.5,
+      core: 0.06, coreMin: 40, coreType: "large",
+      low: 2, upper: 95, basement: 82,
+      rgb: "207,154,122", c3d: 0xcf9a7a, c3dSel: 0xf3dbc9,
+      eff: 0.70, cost: 1350, sale: 2600, rent: "월 2.8~4.0만원/㎡",
+      park: "판매 100㎡/대",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push("판매시설");
+        return a;
+      }
+    }
+  };
+  var MAIN_USE_ORDER = ["retail", "office", "mixed", "housing", "officetel", "hotel", "sales"];
 
   var CORE_TYPES = {
     simple: { label: "간소형 · WC 층내", factor: 0.035, min: 24, name: "계단 1 · EV 1" },
@@ -69,6 +202,10 @@
     jimok: "",
     designations: [],
     districts: [],
+    dgu: [],           // 지구단위계획구역 지정 내역
+    basis: "seoul",    // seoul | legal | district
+    plan: { base: 0, allow: 0, cap: 0, bcr: 0 },  // 지구단위계획 직접입력
+    mainUse: "mixed",
     ring: [],          // WGS84 [[lng,lat],...]
     localPoly: [],     // meters
     bldg: null,
@@ -346,6 +483,7 @@
           out.push({ name: nm, flag: x.cnflcAtNm || "", code: x.prposAreaDstrcCode || "", date: x.lastUpdtDt || "" });
         });
         S.designations = out;
+        S.dgu = out.filter(function (d) { return /지구단위계획/.test(d.name); });
       }).catch(function () {});
 
       var bldgP = vwData({
@@ -451,57 +589,133 @@
   }
 
   /* ---------------- 파라미터 ---------------- */
+  function profileOf() {
+    return MAIN_USE[(S.params && S.params.mainUse) || S.mainUse || "mixed"] || MAIN_USE.mixed;
+  }
+  function zoneSrc() { return S.basis === "legal" ? ZONE : SEOUL_ZONE; }
+  function zoneRow(name) {
+    var z = zoneSrc()[name];
+    if (!z) z = ZONE[name] || SEOUL_ZONE[name] || { bcr: 50, far: 250 };
+    return z;
+  }
+  function zoneLimits() {
+    return (S.districts || []).map(function (d) {
+      var z = zoneRow(d.name);
+      return { name: d.name, area: d.area, ratio: d.ratio, bcr: z.bcr, far: z.far };
+    });
+  }
+  function weightedLimits() {
+    var A = S.la || 0, far = 0, bcr = 0;
+    var arr = zoneLimits();
+    if (!arr.length) return { far: 250, bcr: 50 };
+    var sum = 0;
+    arr.forEach(function (d) { sum += d.area || 0; });
+    arr.forEach(function (d) {
+      var w = A > 0 ? (d.area || 0) / A : (sum > 0 ? (d.area || 0) / sum : 1 / arr.length);
+      far += d.far * w; bcr += d.bcr * w;
+    });
+    return { far: Math.round(far * 100) / 100, bcr: Math.round(bcr * 100) / 100 };
+  }
+  function basisLabel() {
+    return S.basis === "legal" ? "국토법 법정 상한" : S.basis === "district" ? "지구단위계획 직접입력" : "서울시 조례";
+  }
+  function floorUsesFor(key, n) {
+    var u = MAIN_USE[key] || MAIN_USE.mixed;
+    return u.uses(Math.max(1, n || 1));
+  }
+  function plannedFarArea(p) {
+    var A = S.la || 0, foot = A * p.bcrLimit / 100;
+    var low = clamp(p.lowZone, 1, Math.max(1, p.floors));
+    return low * foot + Math.max(0, p.floors - low) * foot * p.upperRatio / 100;
+  }
+  function saleFromProfile(u, p) {
+    return Math.round(pyeong(plannedFarArea(p)) * u.sale / 10000);
+  }
+  function fitFloors(p) {
+    var A = S.la || 0;
+    if (!A) return;
+    var foot = A * p.bcrLimit / 100;
+    var upper = foot * p.upperRatio / 100;
+    var low = clamp(p.lowZone, 1, 40);
+    var target = (p.farLimit / 100) * A;
+    if (upper <= 0) { p.floors = 2; return; }
+    var n = low + Math.max(0, target - low * foot) / upper;
+    p.floors = clamp(Math.round(n), 2, 40);
+    var farAt = function (k) { return (low * foot + Math.max(0, k - low) * upper) / A * 100; };
+    var guard = 0;
+    while (farAt(p.floors) > p.farLimit + 0.05 && p.floors > 2 && guard++ < 40) p.floors -= 1;
+  }
+  function applyProfile(key) {
+    var p = S.params, u = MAIN_USE[key];
+    if (!p || !u) return;
+    p.mainUse = key;
+    S.mainUse = key;
+    p.f1Height = u.f1; p.floorHeight = u.fh;
+    p.b1Height = u.b1; p.b2Height = u.b2;
+    p.coreType = u.coreType; p.coreOverride = 0;
+    p.lowZone = u.low; p.upperRatio = u.upper; p.basementRatio = u.basement;
+    p.biz.unit = u.cost;
+    p.biz.sellAuto = true;
+    fitFloors(p);
+    p.uses = floorUsesFor(key, p.floors);
+    p.biz.sell = saleFromProfile(u, p);
+  }
+  function applyBasis(b) {
+    S.basis = b;
+    var p = S.params;
+    if (!p) return;
+    if (b === "district") {
+      if (S.plan.base > 0) p.farBase = S.plan.base;
+      if (S.plan.bcr > 0) p.bcrBase = S.plan.bcr;
+      if (S.plan.cap > 0) p.farLimit = S.plan.cap;
+      else if (S.plan.allow > 0) p.farLimit = S.plan.allow;
+      else if (S.plan.base > 0) p.farLimit = S.plan.base;
+      if (S.plan.bcr > 0) p.bcrLimit = S.plan.bcr;
+    } else {
+      var w = weightedLimits();
+      p.farBase = w.far; p.bcrBase = w.bcr;
+      p.farLimit = w.far; p.bcrLimit = w.bcr;
+    }
+    fitFloors(p);
+    p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
+  }
+
   function defaultParams() {
-    var area = S.la || 1;
-    var fars = S.districts.length ? S.districts : [{ name: "미확인", area: area, bcr: 50, far: 250, ratio: 1 }];
-    var limFar = 0, limBcr = 0;
-    fars.forEach(function (d) { limFar += d.far * (d.area / area); limBcr += d.bcr * (d.area / area); });
     var p = {
+      mainUse: "mixed",
       floors: 6,
       basement: 2,
-      farLimit: Math.round(limFar * 100) / 100,
-      bcrLimit: Math.round(limBcr * 100) / 100,
-      farBase: Math.round(limFar * 100) / 100,
-      bcrBase: Math.round(limBcr * 100) / 100,
-      f1Height: 4.5,
-      floorHeight: 3.6,
+      farLimit: 250,
+      bcrLimit: 50,
+      farBase: 250,
+      bcrBase: 50,
+      f1Height: 4.8,
+      floorHeight: 3.9,
       b1Height: 4.0,
-      b2Height: 3.5,
-      lowZone: 1,
-      upperRatio: 100,
-      basementRatio: 80,
-      coreType: "normal",
+      b2Height: 3.6,
+      lowZone: 2,
+      upperRatio: 82,
+      basementRatio: 84,
+      coreType: "large",
       corePos: "SE",
       coreOverride: 0,
       parkMode: "auto",
       parkStandard: "general",
-      uses: autoUses(6),
+      uses: [],
       biz: {
-        buy: 0, unit: 1200, sell: 0, loan: 0, rate: 5.0, months: 24,
+        buy: 0, unit: 1450, sell: 0, loan: 0, rate: 5.0, months: 24,
         taxBuy: 4.6, broker: 1.1, taxNew: 3.16, reserve: 5, sellCost: 1.0, lift: 1.8,
-        useTaxBuy: true, useTaxNew: true, useBroker: true
+        useTaxBuy: true, useTaxNew: true, useBroker: true, sellAuto: true
       }
     };
-    // 용적률 상한에 맞춰 층수 기본값 산정
-    var A = area;
-    var foot = A * p.bcrLimit / 100;
-    var perFloor = foot;
-    var est = Math.floor((p.farLimit / 100) * A / Math.max(1, perFloor));
-    p.floors = clamp(est, 2, 30);
-    p.uses = autoUses(p.floors);
+    var w = weightedLimits();
+    p.farBase = w.far; p.bcrBase = w.bcr;
+    p.farLimit = w.far; p.bcrLimit = w.bcr;
+    S.mainUse = p.mainUse;
+    fitFloors(p);
+    p.uses = floorUsesFor("mixed", p.floors);
+    p.biz.sell = saleFromProfile(MAIN_USE.mixed, p);
     return p;
-  }
-
-  function autoUses(floors) {
-    var arr = [];
-    for (var f = 1; f <= floors; f++) {
-      if (f === 1) arr.push("판매시설");
-      else if (f <= 3) arr.push("제2종근생(일반음식점)");
-      else if (f === 4) arr.push("제1종근생(의원)");
-      else if (f === 5) arr.push("제2종근생(사진관)");
-      else arr.push("업무시설(사무소)");
-    }
-    return arr;
   }
 
   /* ---------------- 계산 ---------------- */
@@ -528,9 +742,12 @@
     for (var b = 1; b <= p.basement; b++) bAreas.push(baseFloorArea);
     var bTotal = bAreas.reduce(function (s, x) { return s + x; }, 0);
 
-    // 코어
+    // 코어 (용도별 코어율)
+    var prof = profileOf();
     var ct = CORE_TYPES[p.coreType] || CORE_TYPES.normal;
-    var coreAuto = Math.max(ct.min, Math.round(foot * ct.factor));
+    var coreFactor = prof ? prof.core : ct.factor;
+    var coreMin = prof ? prof.coreMin : ct.min;
+    var coreAuto = Math.max(coreMin, Math.round(foot * coreFactor));
     var core = p.coreOverride > 0 ? p.coreOverride : coreAuto;
     var coreTotal = core * floors;
     var netGround = Math.max(0, farArea - coreTotal);
@@ -547,22 +764,36 @@
       useAreas[u] = (useAreas[u] || 0) + a;
     });
 
-    // 주차 산정
-    var need = 0, needDetail = [];
+    // 주차 산정 (서울시 주차장 설치 및 관리 조례 별표2)
+    var need = 0, needDetail = [], dwellArea = 0;
     Object.keys(useAreas).forEach(function (u) {
-      var rate = USE_RATE[u] || 250;
+      var item = USE_ITEM[u];
+      if (item && item.dwell) { dwellArea += useAreas[u]; return; }
+      var rate = USE_RATE[u] || 134;
       var c = useAreas[u] / rate;
       need += c;
-      needDetail.push({ use: u, area: useAreas[u], rate: rate, count: c });
+      needDetail.push({ use: u, area: useAreas[u], rate: rate, rateTxt: rate + "㎡", count: c });
     });
-    // 지하 시설용도(1개 층)
-    var bUseArea = p.basement >= 1 ? baseFloorArea * 0.94 : 0;
-    if (p.basement >= 1) {
-      var rateB = 250;
-      need += bUseArea / rateB;
-      needDetail.push({ use: "지하 근생·업무(추정)", area: bUseArea, rate: rateB, count: bUseArea / rateB });
+    if (dwellArea > 0) {
+      var dp = prof || MAIN_USE.mixed;
+      var hhSize = dp.hh || 84.9, per = dp.hhPer || 1.0;
+      var hh = Math.max(0, Math.floor(dwellArea * (dp.eff || 0.65) / hhSize));
+      if (hh > 0) {
+        var cD = hh * per;
+        need += cD;
+        needDetail.push({ use: (dp.dwellLabel || "주거") + " " + hh + "호실", area: dwellArea, rate: 0, rateTxt: hhSize + "㎡/호", count: cD });
+      }
     }
-    need = Math.ceil(need);
+    // 지하 근생·업무(추정) — 공동주택은 지하를 주차·부대시설로 사용
+    var bUseArea = p.basement >= 1 ? baseFloorArea * 0.94 : 0;
+    var bCom = !(prof && prof.dwellLabel === "공동주택");
+    if (p.basement >= 1 && bCom) {
+      var rateB = 134;
+      need += bUseArea / rateB;
+      needDetail.push({ use: "지하 근생·업무(추정)", area: bUseArea, rate: rateB, rateTxt: rateB + "㎡", count: bUseArea / rateB });
+    }
+    var needRaw = need;
+    need = needRaw < 1 ? 0 : Math.floor(needRaw + 0.5);
 
     var park = parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly);
     out.footPoly = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
@@ -591,6 +822,7 @@
     out.uses = uses.slice(0, floors);
     out.useAreas = useAreas;
     out.need = need;
+    out.needRaw = needRaw;
     out.needDetail = needDetail;
     out.park = park;
     out.groundStalls = groundStalls;
@@ -711,6 +943,9 @@
     renderHistory();
     renderParamsSummary();
     renderPrintSummary();
+    renderUsebar();
+    renderNotices();
+    syncBizInputs();
   }
 
   function renderKpis() {
@@ -729,7 +964,77 @@
   function renderParamsSummary() {
     var M = S.M;
     if (!M) return;
-    $("#vs-params-sum").textContent = "지상 " + S.params.floors + "F · 지하 " + S.params.basement + "F · " + n2(M.far) + "%";
+    $("#vs-params-sum").textContent = esc(profileOf().short) + " · 지상 " + S.params.floors + "F · 지하 " + S.params.basement + "F · " + n2(M.far) + "%";
+  }
+
+  /* ---- 상단 용도 바 · 경고 ---- */
+  function renderUsebar() {
+    var sel = $("#vs-mainuse");
+    var meta = $("#vs-usebar-meta");
+    if (!sel || !meta) return;
+    if (!sel.options.length) {
+      sel.innerHTML = MAIN_USE_ORDER.map(function (k) {
+        return '<option value="' + k + '">' + esc(MAIN_USE[k].label) + '</option>';
+      }).join("");
+    }
+    var p = S.params;
+    sel.disabled = !S.ready;
+    if (p) sel.value = p.mainUse || "mixed";
+    if (!p || !S.ready) {
+      meta.innerHTML = '<span>용도를 고르면 층고·코어·매스·주차·단가가 함께 바뀝니다</span>';
+      return;
+    }
+    var prof = profileOf();
+    meta.innerHTML =
+      '<span>' + esc(prof.short) + ' 기준</span>' +
+      '<span>1F ' + n1(p.f1Height) + 'm · 기준층 ' + n1(p.floorHeight) + 'm</span>' +
+      '<span>코어 ' + n1(prof.core * 100) + '%</span>' +
+      '<span>' + esc(prof.park) + '</span>' +
+      '<span>지상 ' + p.floors + 'F</span>';
+  }
+
+  function useZoneWarnings() {
+    var p = S.params;
+    if (!p || !S.ready) return [];
+    var out = [], key = p.mainUse || "mixed";
+    var zones = (S.districts || []).map(function (d) { return d.name; });
+    function has(re) { return zones.some(function (z) { return re.test(z); }); }
+    var commercial = has(/상업지역/), exclusive = has(/전용주거지역/);
+    if (key === "housing") {
+      if (commercial) out.push("상업지역 내 공동주택은 단독 건축이 불가하고 주거외 용도 20%(심의 시 10%) 이상을 섞은 주거복합만 가능합니다. 주거용 용적률은 400% 이하(임대주택 추가 확보 시 600% 이하)입니다.");
+      if (exclusive) out.push("전용주거지역은 공동주택 위주 용도지역입니다. 건폐율·용적률·높이는 지구단위계획과 일조 기준을 함께 확인하세요.");
+    }
+    if (key !== "housing" && exclusive) out.push("제1·2종전용주거지역은 근린생활·업무·판매·숙박시설 건축이 원칙적으로 제한됩니다(일부 근생 예외). 용도지역 건축 가능 여부를 먼저 확인하세요.");
+    if (key === "hotel" && has(/주거지역/)) out.push("숙박시설은 주거지역에서 원칙적으로 건축할 수 없습니다(관광숙박업 등 별도 요건).");
+    if (has(/녹지지역|관리지역|농림지역|자연환경보전지역/)) out.push("녹지·관리지역은 건축 가능 용도와 규모가 크게 제한됩니다. 토지이용계획을 먼저 확인하세요.");
+    if (S.dgu && S.dgu.length) out.push("지구단위계획구역 지정 필지입니다. 기준·허용·상한 용적률과 건폐율을 [법규] 탭의 ‘지구단위 직접입력’에 넣어 확인하세요.");
+    return out;
+  }
+
+  function renderNotices() {
+    var box = $("#vs-notice");
+    if (!box) return;
+    var list = useZoneWarnings();
+    if (!S.ready) { box.hidden = true; box.innerHTML = ""; return; }
+    var dguHtml = (S.dgu && S.dgu.length)
+      ? '<span class="vs-flag">지구단위계획구역</span>' + S.dgu.map(function (d) { return '<span class="vs-flag">' + esc(d.name) + '</span>'; }).join("")
+      : '';
+    var prof = profileOf();
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="vs-notice-line">' + dguHtml + '<span class="vs-flag soft">' + esc(prof.label) + '</span><span class="vs-flag soft">' + esc(basisLabel()) + ' ' + n2(S.params.farLimit) + '%</span></div>' +
+      (list.length ? '<ul class="vs-notice-list">' + list.map(function (t) {
+        return '<li><b>확인</b>' + esc(t) + '</li>';
+      }).join("") + '</ul>' : '');
+  }
+
+  function syncBizInputs() {
+    var b = S.params && S.params.biz;
+    if (!b) return;
+    var u = $("#biz-unit");
+    if (u && document.activeElement !== u) u.value = b.unit;
+    var s = $("#biz-sell");
+    if (s && document.activeElement !== s) s.value = (b.sell || "");
   }
 
   function renderLand() {
@@ -743,9 +1048,9 @@
       ["공시지가 기준 평가액", S.jiga ? eok(S.jiga * S.la / 10000) : "-"],
       ["기존 건물", S.bldg ? [S.bldg.ba ? m2p(S.bldg.ba) : null, S.bldg.yb ? S.bldg.yb + "년" : null, S.bldg.fl && S.bldg.fl !== "0/0" ? (function () { var a = S.bldg.fl.split("/"); return "지상 " + a[1] + "층·지하 " + a[0] + "층"; })() : null].filter(Boolean).join(" · ") || "-" : "-"]
     ];
-    var zoneHtml = S.districts.map(function (d) {
+    var zoneHtml = zoneLimits().map(function (d) {
       return '<div class="vs-zone"><em>' + n1(pyeong(d.area)) + '평</em><b>' + esc(d.name) + '</b>' +
-        '<span>' + n0(d.area) + '㎡ · 건폐율 ' + d.bcr + '% · 용적률 ' + d.far + '%</span></div>';
+        '<span>' + n0(d.area) + '㎡ · 건폐율 ' + d.bcr + '% · 용적률 ' + d.far + '% (' + esc(basisLabel()) + ')</span></div>';
     }).join("") || '<div class="vs-note">용도지역 정보를 확인하지 못했습니다.</div>';
 
     var desig = (S.designations || []).filter(function (d) {
@@ -763,7 +1068,8 @@
       }).join("") +
       '<div class="vs-sec-title">용도지역 · 편입 면적</div>' + zoneHtml +
       (S.districtApprox ? '<p class="vs-note">용도지역별 면적 배분을 확인하지 못해 전체 대지를 대표 용도지역으로 계산했습니다.</p>' :
-        '<p class="vs-note">용도지역별 면적은 VWorld 용도지역 도형과 필지 경계의 교차 면적입니다. 건폐율·용적률은 법정 상한이며 조례·지구단위계획이 더 낮게 정하면 [법규] 탭에서 수정하세요.</p>') +
+        '<p class="vs-note">용도지역별 면적은 VWorld 용도지역 도형과 필지 경계의 교차 면적입니다. 건폐율·용적률은 ' + esc(basisLabel()) +
+        ' 기준 면적 가중평균이며, 지구단위계획·정비구역이 더 낮게 정하면 [법규] 탭에서 바꾸세요.</p>') +
       '<div class="vs-sec-title">용도지구 · 구역 · 기타 지정</div>' +
       (desig || '<div class="vs-note">지정 내역이 없습니다.</div>') +
       '<p class="vs-note">출처: VWorld 토지이용계획 속성 · ‘포함/저촉’은 원문 표기 그대로입니다.</p>';
@@ -779,6 +1085,8 @@
     box.innerHTML =
       '<div class="vs-eyebrow">BUILDING</div>' +
       '<div class="vs-sec-title" style="margin-top:4px">신축 계획 개요</div>' +
+      '<div class="vs-def"><dt>계획 용도</dt><dd>' + esc(profileOf().label) + '</dd></div>' +
+      '<div class="vs-def"><dt>전용률(가정)</dt><dd>' + Math.round(profileOf().eff * 100) + '% · 코어율 ' + n1(profileOf().core * 100) + '%</dd></div>' +
       '<div class="vs-def"><dt>계획 상태</dt><dd>' + (M.warnings.length ? "확인 필요 " + M.warnings.length + "건" : "상한 이내") + '</dd></div>' +
       '<div class="vs-def"><dt>층수</dt><dd>지상 ' + S.params.floors + '층 / 지하 ' + S.params.basement + '층</dd></div>' +
       '<div class="vs-def"><dt>건축면적</dt><dd>' + m2p(M.foot) + '</dd></div>' +
@@ -826,13 +1134,13 @@
         list.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join("") +
       '</ul>' +
       '<div class="vs-sec-title">주차 산정 내역</div>' +
-      '<div class="vs-table-wrap"><table class="vs-table" style="min-width:0"><thead><tr><th>용도</th><th>면적(㎡)</th><th>기준(㎡/대)</th><th>필요(대)</th></tr></thead><tbody>' +
+      '<div class="vs-table-wrap"><table class="vs-table" style="min-width:0"><thead><tr><th>용도</th><th>면적(㎡)</th><th>기준</th><th>필요(대)</th></tr></thead><tbody>' +
         M.needDetail.map(function (d) {
-          return '<tr><td>' + esc(d.use) + '</td><td>' + n0(d.area) + '</td><td>' + d.rate + '</td><td>' + n1(d.count) + '</td></tr>';
+          return '<tr><td>' + esc(d.use) + '</td><td>' + n0(d.area) + '</td><td>' + esc(d.rateTxt || (d.rate + "㎡")) + '</td><td>' + n1(d.count) + '</td></tr>';
         }).join("") +
         '<tr class="sum"><td>합계</td><td>' + n0(M.needDetail.reduce(function (s, d) { return s + d.area; }, 0)) + '</td><td>-</td><td>' + M.need + '</td></tr>' +
       '</tbody></table></div>' +
-      '<p class="vs-note">주차대수는 서울시 주차장 설치 및 관리 조례 별표2를 축약한 간이 기준입니다. 용도별 예외·지구단위계획 완화·주차상한제는 별도 확인이 필요합니다.</p>';
+      '<p class="vs-note">주차대수는 서울시 주차장 설치 및 관리 조례 별표2 기준입니다. 소수점 0.5 이상을 1대로 보고(합계 ' + n1(M.needRaw) + '대 → ' + M.need + '대), 주거는 세대·호실 기준으로 산정했습니다. 설치제한지역·역세권 완화·주차상한제·기계식 인정특례는 별도 확인이 필요합니다.</p>';
   }
 
   /* ---- 시뮬레이션 조건 ---- */
@@ -841,16 +1149,16 @@
     /* 규모 */
     $("#vs-panel-scale").innerHTML =
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>지상 층수</span><b id="lbl-floors">' + p.floors + '층</b></div>' +
-        '<input type="range" class="vs-range" id="in-floors" min="1" max="30" value="' + p.floors + '">' +
+        '<input type="range" class="vs-range" id="in-floors" min="1" max="40" value="' + p.floors + '">' +
         '<div class="vs-ctl-hint">1층 층고와 일반층 층고로 지상 높이를 계산합니다.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>지하 층수</span><b id="lbl-basement">' + p.basement + '층</b></div>' +
         '<input type="range" class="vs-range" id="in-basement" min="0" max="6" value="' + p.basement + '"></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>용적률 상한</span><b><span id="lbl-far">' + n2(p.farLimit) + '</span>%</b></div>' +
         '<input type="range" class="vs-range" id="in-far" min="50" max="1500" step="0.5" value="' + p.farLimit + '">' +
-        '<div class="vs-ctl-hint">기본값은 용도지역 법정 상한의 면적 가중평균(' + n2(p.farBase) + '%)입니다. 조례·지구단위계획 값으로 조정하세요.</div></div>' +
+        '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 용도지역 상한의 면적 가중평균(' + n2(p.farBase) + '%)입니다. [법규] 탭에서 기준을 바꾸거나 직접 입력하세요.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>건폐율 상한</span><b><span id="lbl-bcr">' + n2(p.bcrLimit) + '</span>%</b></div>' +
         '<input type="range" class="vs-range" id="in-bcr" min="10" max="90" step="0.5" value="' + p.bcrLimit + '">' +
-        '<div class="vs-ctl-hint">기본값은 법정 상한 가중평균(' + n2(p.bcrBase) + '%)입니다.</div></div>' +
+        '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 상한 가중평균(' + n2(p.bcrBase) + '%)입니다.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>저층 넓게 쓰기</span></div>' +
         '<div class="vs-seg" data-seg="lowZone">' +
           [1, 2, 3].map(function (n) { return '<button type="button" data-v="' + n + '" class="' + (p.lowZone === n ? "on" : "") + '">' + (n === 1 ? "1층만" : "1~" + n + "층") + '</button>'; }).join("") +
@@ -868,6 +1176,7 @@
           '<button type="button" data-preset="park">주차 우선</button></div></div>';
 
     /* 용도 */
+    var prof = profileOf();
     var floorRows = [];
     for (var f = S.params.floors; f >= 1; f--) {
       var cur = p.uses[f - 1] || "업무시설(사무소)";
@@ -877,31 +1186,65 @@
         '</select></dd></div>');
     }
     $("#vs-panel-use").innerHTML =
-      '<div class="vs-ctl"><div class="vs-ctl-head"><span>구성 방식</span></div>' +
-        '<div class="vs-seg" data-seg="usePreset">' +
-          '<button type="button" data-v="mixed" class="on">근생 우선</button>' +
-          '<button type="button" data-v="office">사무소 중심</button>' +
-        '</div></div>' +
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>주 용도</span><b>' + esc(prof.short) + '</b></div>' +
+        '<select id="in-mainuse" class="vs-bigsel">' +
+          MAIN_USE_ORDER.map(function (k) {
+            return '<option value="' + k + '"' + ((p.mainUse || "mixed") === k ? " selected" : "") + '>' + esc(MAIN_USE[k].label) + '</option>';
+          }).join("") +
+        '</select>' +
+        '<div class="vs-ctl-hint">용도를 바꾸면 층고·코어율·위층 바닥비율·주차기준·공사비·매각단가가 함께 바뀌고 층수를 상한에 맞춰 다시 계산합니다.</div></div>' +
+      '<div class="vs-use-kv">' +
+        '<div><span>1F 층고</span><b>' + n1(p.f1Height) + 'm</b></div>' +
+        '<div><span>기준층 층고</span><b>' + n1(p.floorHeight) + 'm</b></div>' +
+        '<div><span>코어율</span><b>' + n1(prof.core * 100) + '%</b></div>' +
+        '<div><span>위층 바닥비</span><b>' + p.upperRatio + '%</b></div>' +
+        '<div><span>전용률</span><b>' + Math.round(prof.eff * 100) + '%</b></div>' +
+        '<div><span>주차기준</span><b style="font-size:10px">' + esc(prof.park) + '</b></div>' +
+      '</div>' +
+      '<p class="vs-note" style="margin-top:0">기본 가정: 공사비 ' + n0(prof.cost) + '만원/평 · 매각 ' + n0(prof.sale) + '만원/평 · 임대 ' + esc(prof.rent) + ' (사업수지에서 수정)</p>' +
       '<div class="vs-sec-title">층별 용도</div>' + floorRows.join("") +
-      '<p class="vs-note">용도는 임대 가정입니다. 실제 허용 용도는 용도지역·지구단위계획에서 확인하세요.</p>';
+      '<p class="vs-note">용도는 임대·분양 가정입니다. 실제 허용 용도는 용도지역·지구단위계획에서 확인하세요.</p>';
 
     /* 법규 */
+    var zl = zoneLimits();
+    var dguList = (S.dgu && S.dgu.length) ? S.dgu : (S.designations || []).filter(function (d) { return /지구단위계획/.test(d.name); });
+    var planFields = S.basis === "district" ? (
+      '<div class="vs-row" style="margin-top:6px">' +
+        '<div class="vs-field"><label>기준용적률 <span class="unit">%</span></label><input type="number" id="in-plan-base" step="1" value="' + (S.plan.base || "") + '" placeholder="예 350"></div>' +
+        '<div class="vs-field"><label>허용용적률 <span class="unit">%</span></label><input type="number" id="in-plan-allow" step="1" value="' + (S.plan.allow || "") + '" placeholder="예 400"></div>' +
+        '<div class="vs-field"><label>상한용적률 <span class="unit">%</span></label><input type="number" id="in-plan-cap" step="1" value="' + (S.plan.cap || "") + '" placeholder="예 440"></div>' +
+      '</div>' +
+      '<div class="vs-row" style="margin-top:6px">' +
+        '<div class="vs-field"><label>건폐율 <span class="unit">%</span></label><input type="number" id="in-plan-bcr" step="0.5" value="' + (S.plan.bcr || "") + '" placeholder="예 52.46"></div>' +
+      '</div>' +
+      '<div class="vs-ctl-hint">지구단위계획 결정값을 입력하면 즉시 적용됩니다. 상한이 없으면 허용 → 기준 순서로 적용합니다.</div>'
+    ) : "";
     $("#vs-panel-law").innerHTML =
-      '<div class="vs-ctl"><div class="vs-ctl-head"><span>적용 상한</span></div>' +
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>적용 기준</span><b>' + esc(basisLabel()) + '</b></div>' +
+        '<div class="vs-seg" data-seg="basis">' +
+          '<button type="button" data-v="seoul" class="' + (S.basis === "seoul" ? "on" : "") + '">서울시 조례 기본</button>' +
+          '<button type="button" data-v="legal" class="' + (S.basis === "legal" ? "on" : "") + '">국토법 법정 상한</button>' +
+          '<button type="button" data-v="district" class="' + (S.basis === "district" ? "on" : "") + '">지구단위 직접입력</button>' +
+        '</div>' +
+        (dguList.length ? '<div class="vs-dgu-line"><b>지구단위계획구역 지정 필지</b><span>' + dguList.map(function (d) { return esc(d.name); }).join(" · ") + '</span></div>' : '') +
+        planFields +
+      '</div>' +
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>적용 상한</span><b>' + n2(p.farLimit) + '% / ' + n2(p.bcrLimit) + '%</b></div>' +
         '<div class="vs-row">' +
           '<div class="vs-field"><label>용적률 <span class="unit">%</span></label><input type="number" id="in-far-n" value="' + p.farLimit + '" step="0.5"></div>' +
           '<div class="vs-field"><label>건폐율 <span class="unit">%</span></label><input type="number" id="in-bcr-n" value="' + p.bcrLimit + '" step="0.5"></div>' +
         '</div>' +
-        '<div class="vs-ctl-hint">용도지역 법정 상한 가중평균 ' + n2(p.farBase) + '% / ' + n2(p.bcrBase) + '%. 서울시 조례·지구단위계획·정비구역 값이 있으면 직접 입력하세요. (서울시 조례는 제3종일반주거지역 250%·일반상업지역 800%처럼 법정보다 낮은 경우가 많습니다)</div></div>' +
+        '<div class="vs-ctl-hint">' + esc(basisLabel()) + ' 가중평균 ' + n2(p.farBase) + '% / ' + n2(p.bcrBase) + '%. 지구단위계획·정비구역·역세권 완화값이 있으면 직접 입력하세요.</div></div>' +
       '<div class="vs-sec-title">용도지역별 상한</div>' +
-      '<div class="vs-table-wrap"><table class="vs-table" style="min-width:0"><thead><tr><th>용도지역</th><th>면적(㎡)</th><th>건폐율</th><th>용적률</th></tr></thead><tbody>' +
-        S.districts.map(function (d) {
-          return '<tr><td>' + esc(d.name) + '</td><td>' + n0(d.area) + '</td><td>' + d.bcr + '%</td><td>' + d.far + '%</td></tr>';
+      '<div class="vs-table-wrap"><table class="vs-table vs-table-sm" style="min-width:0"><thead><tr><th>용도지역</th><th>면적(㎡)</th><th>서울조례<br>건폐/용적</th><th>법정<br>건폐/용적</th></tr></thead><tbody>' +
+        zl.map(function (d) {
+          var lg = ZONE[d.name] || { bcr: 0, far: 0 };
+          return '<tr><td>' + esc(d.name) + '</td><td>' + n0(d.area) + '</td><td>' + d.bcr + '% / ' + n0(d.far) + '%</td><td>' + lg.bcr + '% / ' + n0(lg.far) + '%</td></tr>';
         }).join("") + '</tbody></table></div>' +
       '<div class="vs-sec-title">확인 항목</div>' +
       '<div class="vs-ctl"><div class="vs-ctl-hint" style="font-size:11px">' +
         '· 가로구역별 최고높이 제한 · 정북 일조 · 건축선 후퇴<br>' +
-        '· 지구단위계획(건폐·용적·높이·용도)<br>' +
+        '· 지구단위계획(건폐·용적·높이·용도) · 주거복합 주거외 용도비율<br>' +
         '· 대공방어협조구역·과밀억제권역 등 중과·부담금<br>' +
         '· 토지거래허가구역 여부 (지정 내역 참조)' +
       '</div></div>' +
@@ -952,7 +1295,7 @@
             return '<option value="' + k + '"' + (p.coreType === k ? " selected" : "") + '>' + esc(CORE_TYPES[k].label) + '</option>';
           }).join("") +
         '</select>' +
-        '<div class="vs-ctl-hint">' + esc((CORE_TYPES[p.coreType] || CORE_TYPES.normal).name) + ' 가정 · 자동 산정 ' + n0(M.foot * (CORE_TYPES[p.coreType] || CORE_TYPES.normal).factor) + '㎡</div>' +
+        '<div class="vs-ctl-hint">' + esc(profileOf().short) + ' 코어율 ' + n1(profileOf().core * 100) + '% · ' + esc((CORE_TYPES[p.coreType] || CORE_TYPES.normal).name) + ' 가정 · 자동 산정 ' + n0(M.foot * profileOf().core) + '㎡</div>' +
         '<div class="vs-row" style="margin-top:6px"><div class="vs-field"><label>코어 면적 직접입력 <span class="unit">㎡/층</span></label><input type="number" id="in-corearea" min="0" step="1" value="' + (p.coreOverride || "") + '" placeholder="자동"></div></div>' +
       '</div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>코어 위치</span></div>' +
@@ -1029,13 +1372,53 @@
     $$("#vs-panel-use [data-seg=usePreset] button").forEach(function (b) {
       b.addEventListener("click", function () {
         var k = b.getAttribute("data-v");
-        $$("#vs-panel-use [data-seg=usePreset] button").forEach(function (x) { x.classList.toggle("on", x === b); });
-        p.uses = autoUses(p.floors).map(function (u) {
-          if (k === "office") return u === "판매시설" ? "판매시설" : "업무시설(사무소)";
-          return u;
-        });
-        renderControls(); refreshLive();
+        applyProfile(k === "office" ? "office" : "mixed");
+        renderControls(); refreshLive(); renderUsebar();
       });
+    });
+    var mu = $("#in-mainuse");
+    if (mu) mu.addEventListener("change", function () {
+      applyProfile(mu.value);
+      S.floor = 1;
+      renderControls();
+      refreshLive();
+      renderUsebar();
+      setStatus(profileOf().label + " 기준으로 층고·코어율·매스·주차·단가를 바꿨습니다. 지상 " + p.floors + "층 · 용적률 상한 " + n2(p.farLimit) + "%", "ok");
+    });
+    $$("#vs-panel-law [data-seg=basis] button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        applyBasis(b.getAttribute("data-v"));
+        renderControls();
+        refreshLive();
+        setStatus(basisLabel() + " 기준을 적용했습니다. 상한 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%", "ok");
+      });
+    });
+    var planMap = { "in-plan-base": "base", "in-plan-allow": "allow", "in-plan-cap": "cap", "in-plan-bcr": "bcr" };
+    Object.keys(planMap).forEach(function (id) {
+      var el = $("#" + id);
+      if (!el) return;
+      el.addEventListener("input", function () {
+        var v = parseFloat(el.value) || 0;
+        S.plan[planMap[id]] = v;
+        if (planMap[id] !== "bcr") {
+          if (S.plan.cap > 0) p.farLimit = S.plan.cap;
+          else if (S.plan.allow > 0) p.farLimit = S.plan.allow;
+          else if (S.plan.base > 0) p.farLimit = S.plan.base;
+          if (S.plan.base > 0) p.farBase = S.plan.base;
+          var r = $("#in-far"); if (r) r.value = p.farLimit;
+          var l = $("#lbl-far"); if (l) l.textContent = n2(p.farLimit);
+          var n = $("#in-far-n"); if (n) n.value = p.farLimit;
+        } else if (v > 0) {
+          p.bcrLimit = v; p.bcrBase = v;
+          var rb = $("#in-bcr"); if (rb) rb.value = p.bcrLimit;
+          var lb = $("#lbl-bcr"); if (lb) lb.textContent = n2(p.bcrLimit);
+          var nb = $("#in-bcr-n"); if (nb) nb.value = p.bcrLimit;
+        }
+        fitFloors(p);
+        p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
+        refreshLive();
+      });
+      el.addEventListener("change", function () { renderControls(); });
     });
     var pm = $("#in-parkmode");
     if (pm) pm.addEventListener("change", function () { p.parkMode = pm.value; refreshLive(); });
@@ -1052,7 +1435,7 @@
 
   function fixUses() {
     var p = S.params;
-    var base = autoUses(p.floors);
+    var base = floorUsesFor(p.mainUse || "mixed", p.floors);
     var next = [];
     for (var i = 0; i < p.floors; i++) next.push(p.uses[i] || base[i]);
     p.uses = next;
@@ -1073,6 +1456,9 @@
       renderParamsSummary();
       renderPrintSummary();
       renderBuilding();
+      renderUsebar();
+      renderNotices();
+      syncBizInputs();
       var b = $("#vs-panel-reason");
       if (b) renderReason();
     }, 60);
@@ -1162,11 +1548,11 @@
     // 대지
     out.push('<path d="' + pathOf(poly) + '" fill="rgba(126,201,162,0.10)" stroke="#7ec9a2" stroke-width="2.2"/>');
 
-    // 건축 바닥 (선택 층)
+    // 건축 바닥 (선택 층) — 용도별 색조
     var fIdx = clamp(S.floor, 1, S.params.floors) - 1;
     var fArea = M.floorAreas[fIdx] || M.foot;
     var footPoly = (M.floorPolys && M.floorPolys[fIdx]) || M.footPoly || scalePoly(poly, 0.7);
-    out.push('<path d="' + pathOf(footPoly) + '" fill="rgba(207,224,213,0.55)" stroke="#e8f2ec" stroke-width="1.6"/>');
+    out.push('<path d="' + pathOf(footPoly) + '" fill="rgba(' + profileOf().rgb + ',0.60)" stroke="#eaf3ee" stroke-width="1.6"/>');
 
     // 코어
     var coreRect = coreRectOf(footPoly, M.core);
@@ -1197,7 +1583,7 @@
       var badge = "주차 배치 · 지상 " + M.groundStalls + "면 / 필요 " + M.need + "대";
       $("#vs-stage-badge").textContent = badge;
     } else {
-      $("#vs-stage-badge").textContent = (fIdx + 1) + "F · 높이 " + n1((fIdx === 0 ? S.params.f1Height : S.params.f1Height + fIdx * S.params.floorHeight)) +
+      $("#vs-stage-badge").textContent = (fIdx + 1) + "F · " + esc(S.params.uses[fIdx] || "") + " · 높이 " + n1((fIdx === 0 ? S.params.f1Height : S.params.f1Height + fIdx * S.params.floorHeight)) +
         "m · " + n0(fArea) + "㎡";
     }
 
@@ -1345,6 +1731,7 @@
       if (c.material) { if (Array.isArray(c.material)) c.material.forEach(function (m) { m.dispose(); }); else c.material.dispose(); }
     }
     var M = S.M, p = S.params;
+    var prof3 = profileOf();
     var poly = S.localPoly;
     var c = centroid(poly);
     function v(pt) { return new THREE.Vector3(pt[0] - c[0], 0, -(pt[1] - c[1])); }
@@ -1380,7 +1767,7 @@
       geo.rotateX(Math.PI / 2);
       var isSel = i === S.floor;
       var mat = new THREE.MeshStandardMaterial({
-        color: isSel ? 0xdff0e7 : 0x9ec7b3,
+        color: isSel ? prof3.c3dSel : prof3.c3d,
         transparent: true, opacity: isSel ? 0.95 : 0.55,
         roughness: 0.6, metalness: 0.05,
         side: THREE.DoubleSide
@@ -1504,7 +1891,7 @@
       var barea = M.bAreas[b - 1];
       var bcore = Math.round(M.core * 0.6);
       var park = Math.max(0, barea - bcore - (b === 1 ? barea * 0.06 : 0));
-      rows.push('<tr><td>B' + b + '</td><td class="lbl" style="text-align:left">' + (b === 1 ? "근생·업무 + 주차" : "주차장") + '</td>' +
+      rows.push('<tr><td>B' + b + '</td><td class="lbl" style="text-align:left">' + (b === 1 ? (profileOf().dwellLabel === "공동주택" ? "부대시설 + 주차" : "근생·업무 + 주차") : "주차장") + '</td>' +
         '<td>-' + n1(b === 1 ? p.b1Height : p.b2Height) + 'm</td><td>' + n0(Math.max(0, barea - bcore - park)) + '</td>' +
         '<td>' + n0(bcore) + '</td><td>' + n0(park) + '</td><td>' + n0(barea) + '</td></tr>');
     }
@@ -1599,6 +1986,7 @@
       if (!el) return;
       el.addEventListener("input", function () {
         S.params.biz[k] = parseFloat(el.value) || 0;
+        if (k === "sell") S.params.biz.sellAuto = false;
         renderBiz();
       });
     });
@@ -1660,6 +2048,8 @@
     if (!h) return;
     if (h.params) {
       S.params = JSON.parse(JSON.stringify(h.params));
+      if (!S.params.biz) S.params.biz = defaultParams().biz;
+      if (S.params.mainUse) S.mainUse = S.params.mainUse;
       if (h.addr && h.addr !== S.addr) {
         loadParcel(h.addr, h.lat, h.lng);
         return;
@@ -1677,10 +2067,11 @@
     if (!M || !box) return;
     var B = bizCalc();
     box.innerHTML =
-      '<h2 style="font-size:18px;margin-bottom:4px">볼륨스터디α 검토 요약</h2>' +
+      '<h2 style="font-size:18px;margin-bottom:4px">규모검토 요약</h2>' +
       '<p style="font-size:11px;color:#555;margin-bottom:10px">' + esc(S.addr) + ' · ' + new Date().toLocaleDateString("ko-KR") + '</p>' +
       '<table class="vs-table"><tbody>' +
       [["대지면적", m2p(M.A)], ["용도지역", S.districts.map(function (d) { return d.name + " " + n0(pyeong(d.area)) + "평"; }).join(" / ")],
+       ["계획 용도", profileOf().label + " (" + esc(basisLabel()) + " 기준)"],
        ["건축면적", m2p(M.foot)], ["연면적", m2p(M.total)], ["용적률", n2(M.far) + "% (상한 " + n2(M.farLimit) + "%)"],
        ["건폐율", n2(M.bcr) + "% (상한 " + n2(M.bcrLimit) + "%)"], ["규모", "지상 " + S.params.floors + "층 / 지하 " + S.params.basement + "층"],
        ["높이", n1(M.hTop) + "m"], ["주차", "계획 " + M.planTotal + "대 / 필요 " + M.need + "대"],
@@ -1756,7 +2147,7 @@
       S.floor = 1;
       renderControls();
       renderAll(true);
-      setStatus("법정 상한 기준 기본안으로 복원했습니다.", "ok");
+      setStatus(basisLabel() + " 기준 기본안으로 복원했습니다.", "ok");
     });
     $("#vs-apply").addEventListener("click", function () {
       if (!S.ready) return;
@@ -1800,6 +2191,8 @@
       $("#vs-panel-law").innerHTML = '<div class="vs-note">필지를 선택하면 적용 기준과 지정 내역을 보여줍니다.</div>';
       $("#vs-panel-park").innerHTML = '<div class="vs-note">필지를 선택하면 주차 계획을 보여줍니다.</div>';
       $("#vs-panel-core").innerHTML = '<div class="vs-note">필지를 선택하면 층고·코어를 조정할 수 있습니다.</div>';
+      $("#vs-notice").hidden = true;
+      renderUsebar();
       setView("map");
       DC.loadNaverMaps(function () {
         if (!window.naver || !naver.maps) return;
