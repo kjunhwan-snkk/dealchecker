@@ -1256,23 +1256,23 @@
               '<div class="rep-sec-title"><span>가격 산정 근거 (산식)</span></div>' +
               '<table class="rep-tbl rep-avoid-break">' +
                 '<tr><th>항목</th><th style="text-align:right">금액 / 단가</th><th>산출 설명</th></tr>' +
-                '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 기준 · 거리 가중 · 시점수정(' + (valR.timeLatest ? valR.timeRegion + ' 지가변동률' : '미적용') + ')·규모보정 평균</td></tr>' +
+                '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 · 거리 가중 · 시점수정·규모보정 평균</td></tr>' +
                 (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') × ' + valR.gongsiMultApplied.toFixed(1) + '배 입지 프리미엄 하한 반영</td></tr>' : '') +
                 '<tr><td>× 대상 대지면적</td><td class="num" style="text-align:right">' + DC.fmtArea(d.la) + '</td><td>공부상 대지면적</td></tr>' +
                 '<tr><td>= 대상 토지가치</td><td class="num" style="text-align:right"><b>' + DC.fmtEokFull(valR.estLandTotal) + '</b></td><td>토지 단가 × 대지면적</td></tr>' +
-                '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.estBldgTotal) + '</td><td>신축단가 ' + (valR.bUnitWon / 10000).toFixed(0) + '만원/㎡ × 연면적 × 잔가율 ' + Math.round(valR.bResidRatio * 100) + '% (경과 ' + valR.bAge + '년/내용연수 ' + valR.bLife + '년)</td></tr>' +
+                '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.estBldgTotal) + '</td><td>' + (valR.bUnitWon / 10000).toFixed(0) + '만원/㎡ × 연면적 × 잔가율 ' + Math.round(valR.bResidRatio * 100) + '% (경과 ' + valR.bAge + '년/' + valR.bLife + '년)</td></tr>' +
                 '<tr style="background:#f2f8f4;font-size:12.5px"><td><b>최종 비준 예상가격</b></td><td class="num" style="text-align:right"><b style="color:var(--brand-blue)">' + DC.fmtEokFull(valR.totalEst) + '</b></td><td><b>토지가치 + 건물가치</b></td></tr>' +
               '</table>' +
               '<div class="rep-sec-title" style="margin-top:16px"><span>선택 비교사례 상세 및 보정내역</span></div>' +
               '<table class="rep-tbl rep-avoid-break">' +
-                '<tr><th>#</th><th>소재지 (계약일)</th><th style="text-align:right">거래금액<br>건물분</th><th style="text-align:right">순수토지<br>평단가</th><th style="text-align:right">시점수정</th><th style="text-align:right">보정 후</th><th style="text-align:right">거리</th></tr>' +
+                '<tr><th>#</th><th>소재지 (계약일)</th><th style="text-align:right">거래금액 (건물분)</th><th style="text-align:right">순수토지<br>평단가</th><th style="text-align:right">시점수정</th><th style="text-align:right">보정 후</th><th style="text-align:right">거리</th></tr>' +
                 valR.picks.map(function (p, i) {
                   var pd = p.item.deal;
                   return '<tr class="is-pick">' +
                     '<td class="num">' + (i + 1) + '</td>' +
                     '<td>' + DC.esc(pd.shortAddr) + ' <span style="font-size:10px;color:var(--muted)">' + pd.d + '</span></td>' +
                     '<td class="num" style="text-align:right">' + DC.fmtEok(pd.p) +
-                      '<div style="font-size:10px;color:var(--muted)">' + (p.bldgShare > 0 ? '건물 -' + p.bldgShare.toFixed(0) + '%' : '-') + '</div></td>' +
+                      '<span style="font-size:10px;color:var(--muted)"> ' + (p.bldgShare > 0 ? '(-' + p.bldgShare.toFixed(0) + '%)' : '') + '</span></td>' +
                     '<td class="num" style="text-align:right">' + DC.fmtPppShort(p.rawPpp) + '</td>' +
                     '<td class="num" style="text-align:right">' + (p.timePct >= 0 ? '+' : '') + p.timePct.toFixed(1) + '%</td>' +
                     '<td class="num" style="text-align:right"><b>' + DC.fmtPppShort(p.adjPpp) + '</b></td>' +
@@ -1280,9 +1280,9 @@
                   '</tr>';
                 }).join("") +
               '</table>' +
-              '<div style="margin-top:6px;font-size:10px;color:var(--muted);line-height:1.5;font-weight:500">' +
-                '※ 시점수정: 한국부동산원 시·도 지가변동률(2022.01~' + (valR.timeLatest ? valR.timeLatest.slice(0, 4) + '.' + valR.timeLatest.slice(4) : '2026.10') + ') 누적지수로 계약시점→평가기준일 보정. ' +
-                '건물분: 신축단가 × 연면적 × 정액법 잔가율(경제적 내용연수 45년·잔존율 하한 10%, 공장·창고 35~40년)로 총매매가에서 분리.' +
+              '<div style="margin-top:5px;font-size:10px;color:var(--muted);line-height:1.45;font-weight:500">' +
+                '※ 시점수정: 한국부동산원 시·도 지가변동률 누적지수(계약시점→' + (valR.timeLatest ? valR.timeLatest.slice(0, 4) + '.' + valR.timeLatest.slice(4) : '2026.10') + '). ' +
+                '건물분: 신축단가 × 연면적 × 정액법 잔가율(내용연수 45년·잔존율 10%).' +
               '</div>' +
             '</div>' : '') +
 
