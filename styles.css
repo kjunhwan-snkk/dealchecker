@@ -131,6 +131,8 @@ button, input, select { font-family: inherit; }
   .dc-menu a svg { display: none; }
   .dc-menu a .nav-full { display: none; }
   .dc-menu a .nav-short { display: inline; }
+  .dc-menu a:not(.has-short) .nav-full { display: inline; }
+  .dc-menu a:not(.has-short) .nav-short { display: none; }
   .dc-badge-pill { display: none; }
   .dc-by-credit { font-size: 9.5px; }
 }

@@ -497,7 +497,7 @@
         '</a>' +
         '<div class="dc-menu">' +
           items.map(function (it) {
-            return '<a href="' + it.href + '" class="' + (active === it.id ? "active" : "") + '">' + it.icon +
+            return '<a href="' + it.href + '" class="' + (active === it.id ? "active" : "") + (it.shortLabel ? " has-short" : "") + '">' + it.icon +
               '<span class="nav-full">' + it.label + '</span>' +
               (it.shortLabel ? '<span class="nav-short">' + it.shortLabel + '</span>' : '') + '</a>';
           }).join("") +
