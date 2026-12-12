@@ -619,6 +619,12 @@
   function basisLabel() {
     return S.basis === "legal" ? "국토법 법정 상한" : S.basis === "district" ? "지구단위계획 직접입력" : "서울시 조례";
   }
+  function lawHintText() {
+    var p = S.params;
+    if (!p) return "";
+    if (S.basis === "district") return "지구단위계획 결정값 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%을 적용 중입니다. 기준·허용·상한 중 입력한 값이 우선합니다.";
+    return basisLabel() + " 가중평균 " + n2(p.farBase) + "% / " + n2(p.bcrBase) + "%. 지구단위계획·정비구역·역세권 완화값이 있으면 직접 입력하세요.";
+  }
   function floorUsesFor(key, n) {
     var u = MAIN_USE[key] || MAIN_USE.mixed;
     return u.uses(Math.max(1, n || 1));
@@ -795,11 +801,11 @@
     var needRaw = need;
     need = needRaw < 1 ? 0 : Math.floor(needRaw + 0.5);
 
-    var park = parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly);
+    var park = (p.parkMode === "under" || p.parkMode === "machine") ? { stalls: [], rows: [] } : parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly);
     out.footPoly = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
     var groundStalls = park.stalls.length;
     var underSpace = p.basement * baseFloorArea * 0.9;
-    var underCap = Math.floor(underSpace / (p.parkMode === "machine" ? 24 : 40));
+    var underCap = p.parkMode === "ground" ? 0 : Math.floor(underSpace / (p.parkMode === "machine" ? 24 : 40));
     var planTotal = groundStalls + underCap;
 
     out.foot = foot;
@@ -991,6 +997,8 @@
       '<span>코어 ' + n1(prof.core * 100) + '%</span>' +
       '<span>' + esc(prof.park) + '</span>' +
       '<span>지상 ' + p.floors + 'F</span>';
+    var sw = $("#vs-legend-floor");
+    if (sw) sw.style.background = "#" + ("000000" + prof.c3d.toString(16)).slice(-6);
   }
 
   function useZoneWarnings() {
@@ -1229,17 +1237,18 @@
         (dguList.length ? '<div class="vs-dgu-line"><b>지구단위계획구역 지정 필지</b><span>' + dguList.map(function (d) { return esc(d.name); }).join(" · ") + '</span></div>' : '') +
         planFields +
       '</div>' +
-      '<div class="vs-ctl"><div class="vs-ctl-head"><span>적용 상한</span><b>' + n2(p.farLimit) + '% / ' + n2(p.bcrLimit) + '%</b></div>' +
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>적용 상한</span><b id="lbl-applied">' + n2(p.farLimit) + '% / ' + n2(p.bcrLimit) + '%</b></div>' +
         '<div class="vs-row">' +
           '<div class="vs-field"><label>용적률 <span class="unit">%</span></label><input type="number" id="in-far-n" value="' + p.farLimit + '" step="0.5"></div>' +
           '<div class="vs-field"><label>건폐율 <span class="unit">%</span></label><input type="number" id="in-bcr-n" value="' + p.bcrLimit + '" step="0.5"></div>' +
         '</div>' +
-        '<div class="vs-ctl-hint">' + esc(basisLabel()) + ' 가중평균 ' + n2(p.farBase) + '% / ' + n2(p.bcrBase) + '%. 지구단위계획·정비구역·역세권 완화값이 있으면 직접 입력하세요.</div></div>' +
+        '<div class="vs-ctl-hint" id="lbl-law-hint">' + lawHintText() + '</div></div>' +
       '<div class="vs-sec-title">용도지역별 상한</div>' +
       '<div class="vs-table-wrap"><table class="vs-table vs-table-sm" style="min-width:0"><thead><tr><th>용도지역</th><th>면적(㎡)</th><th>서울조례<br>건폐/용적</th><th>법정<br>건폐/용적</th></tr></thead><tbody>' +
         zl.map(function (d) {
+          var sl = SEOUL_ZONE[d.name] || { bcr: 0, far: 0 };
           var lg = ZONE[d.name] || { bcr: 0, far: 0 };
-          return '<tr><td>' + esc(d.name) + '</td><td>' + n0(d.area) + '</td><td>' + d.bcr + '% / ' + n0(d.far) + '%</td><td>' + lg.bcr + '% / ' + n0(lg.far) + '%</td></tr>';
+          return '<tr><td>' + esc(d.name) + '</td><td>' + n0(d.area) + '</td><td>' + sl.bcr + '% / ' + n0(sl.far) + '%</td><td>' + lg.bcr + '% / ' + n0(lg.far) + '%</td></tr>';
         }).join("") + '</tbody></table></div>' +
       '<div class="vs-sec-title">확인 항목</div>' +
       '<div class="vs-ctl"><div class="vs-ctl-hint" style="font-size:11px">' +
@@ -1337,12 +1346,14 @@
       p.farLimit = parseFloat(farN.value) || p.farLimit;
       var r = $("#in-far"); if (r) r.value = p.farLimit;
       var l = $("#lbl-far"); if (l) l.textContent = n2(p.farLimit);
+      var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
       refreshLive();
     });
     if (bcrN) bcrN.addEventListener("input", function () {
       p.bcrLimit = parseFloat(bcrN.value) || p.bcrLimit;
       var r = $("#in-bcr"); if (r) r.value = p.bcrLimit;
       var l = $("#lbl-bcr"); if (l) l.textContent = n2(p.bcrLimit);
+      var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
       refreshLive();
     });
 
@@ -1416,6 +1427,9 @@
         }
         fitFloors(p);
         p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
+        var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
+        var lh = $("#lbl-law-hint"); if (lh) lh.textContent = lawHintText();
+        setStatus("지구단위계획 기준 " + n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%을 적용했습니다.", "ok");
         refreshLive();
       });
       el.addEventListener("change", function () { renderControls(); });
@@ -1721,6 +1735,8 @@
       buildScene(THREE);
       updateCamera();
       R3.renderer.render(R3.scene, R3.camera);
+      var badge3 = $("#vs-stage-badge");
+      if (badge3) badge3.textContent = profileOf().label + " · 지상 " + S.params.floors + "F · 높이 " + n1(S.M.hTop) + "m";
     });
   }
 
