@@ -1275,10 +1275,10 @@
         var dir = new THREE.DirectionalLight(0xffffff, 1.05);
         dir.position.set(120, 180, 90);
         R3.scene.add(dir);
-        var grid = new THREE.GridHelper(400, 40, 0x3a6d59, 0x23493b);
+        var grid = new THREE.GridHelper(240, 24, 0x3a6d59, 0x23493b);
         grid.position.y = -0.02;
         grid.material.transparent = true;
-        grid.material.opacity = 0.55;
+        grid.material.opacity = 0.4;
         R3.scene.add(grid);
         R3.group = new THREE.Group();
         R3.scene.add(R3.group);
@@ -1314,10 +1314,10 @@
     }
     // 대지
     var siteShape = shapeOf(poly);
-    var siteGeo = new THREE.ExtrudeGeometry(siteShape, { depth: 0.5, bevelEnabled: false });
+    var siteGeo = new THREE.ShapeGeometry(siteShape);
     siteGeo.rotateX(Math.PI / 2);
-    var siteMesh = new THREE.Mesh(siteGeo, new THREE.MeshStandardMaterial({ color: 0x2a5b47, roughness: 0.92 }));
-    siteMesh.position.y = 0.5;
+    var siteMesh = new THREE.Mesh(siteGeo, new THREE.MeshBasicMaterial({ color: 0x24503f, side: THREE.DoubleSide }));
+    siteMesh.position.y = 0.06;
     R3.group.add(siteMesh);
     // 대지 경계선 (닫힌 루프)
     var pts = poly.map(function (pt) { return new THREE.Vector3(pt[0] - c[0], 0.55, -(pt[1] - c[1])); });
