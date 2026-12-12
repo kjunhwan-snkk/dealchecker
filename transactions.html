@@ -322,11 +322,11 @@
         groups[d.sg] = g;
       });
       var gArr = Object.values(groups).sort(function (a, b) { return b.list.length - a.list.length; });
-      DC.$("#tx-list").innerHTML = gArr.map(function (g) {
+      DC.$("#tx-list").innerHTML = gArr.map(function (g, idx) {
         var gm = DC.median(g.list.map(function (d) { return d.lppp; }));
         return '<div class="tx-sgg-item" data-sg="' + g.code + '">' +
           '<div>' +
-            '<div class="tx-sgg-name">' + (S.sido === "수도권" ? g.sido + " " : "") + DC.esc(g.name) + '</div>' +
+            '<div class="tx-sgg-name">' + (idx + 1) + '. ' + (S.sido === "수도권" ? g.sido + " " : "") + DC.esc(g.name) + '</div>' +
             '<div class="tx-sgg-meta num">중위 ' + DC.fmtPpp(gm) + '</div>' +
           '</div>' +
           '<span class="tx-sgg-cnt num">' + DC.num(g.list.length) + '건</span>' +
