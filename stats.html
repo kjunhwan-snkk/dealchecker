@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="시장분석 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612121300" />
+<link rel="stylesheet" href="styles.css?v=202612121330" />
 <style>
   .st-wrap { max-width: 1080px; margin: 0 auto; padding: 18px 14px 60px; }
   .st-top-controls {
@@ -182,7 +182,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121300"></script>
+<script src="common.js?v=202612121330"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -288,7 +288,7 @@
       '<div class="st-kpi"><span>거래건수</span><strong class="num">' + DC.num(cur.length) + '건</strong><small>' + pctStr(cur.length, prev.length) + '</small></div>' +
       '<div class="st-kpi"><span>총 거래금액</span><strong class="num">' + DC.fmtEokFull(curSum) + '</strong><small>' + pctStr(curSum, prevSum) + '</small></div>' +
       '<div class="st-kpi"><span>중위 평당가</span><strong class="num">' + DC.fmtPpp(curMed) + '</strong><small>' + pctStr(curMed, prevMed) + '</small></div>' +
-      '<div class="st-kpi"><span>가격 상승 지역 비중</span><strong class="num">' + upPct + '</strong><small>' + upRegions + ' / ' + sggArr.length + '곳 상승</small></div>';
+      '<div class="st-kpi"><span>가격 상승 지역 비중</span><strong class="num">' + (isCustomYrs ? "—" : upPct) + '</strong><small>' + (isCustomYrs ? "연도 선택 시 전년비 미제공" : (upRegions + ' / ' + sggArr.length + '곳 상승')) + '</small></div>';
 
     var minReg = sggArr.slice().filter(function (g) { return g.med > 0; }).sort(function (a, b) { return a.med - b.med; })[0];
     var maxReg = sggArr.slice().filter(function (g) { return g.med > 0; }).sort(function (a, b) { return b.med - a.med; })[0];
