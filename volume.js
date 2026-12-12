@@ -1059,16 +1059,41 @@
   }
 
   /* ---------------- 뷰어 ---------------- */
+  function showEl(el, on) {
+    if (!el) return;
+    if (on) el.removeAttribute("hidden"); else el.setAttribute("hidden", "");
+  }
+
   function setView(v) {
     S.view = v;
     $$("#vs-views button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-view") === v); });
-    $("#vs-map").hidden = v !== "map";
-    $("#vs-svg").hidden = v !== "plan" && v !== "parking";
-    $("#vs-3d").hidden = v !== "3d";
-    $("#vs-3d-hint").hidden = v !== "3d";
+    showEl($("#vs-map"), v === "map");
+    showEl($("#vs-svg"), v === "plan" || v === "parking");
+    showEl($("#vs-3d"), v === "3d");
+    showEl($("#vs-3d-hint"), v === "3d");
     $("#vs-floor-wrap").style.display = (v === "plan" || v === "parking" || v === "3d") ? "" : "none";
-    if (v === "map") renderMap();
-    if (v === "3d") render3D();
+    if (v === "map") {
+      renderMap();
+      setTimeout(function () {
+        if (MAP.map && window.naver && naver.maps) {
+          try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {}
+          if (S.lat && S.lng) MAP.map.morph(new naver.maps.LatLng(S.lat, S.lng), 17);
+        }
+      }, 120);
+    }
+    if (v === "3d") {
+      render3D();
+      setTimeout(function () {
+        if (R3.renderer) {
+          var host = $("#vs-3d");
+          R3.renderer.setSize(host.clientWidth, host.clientHeight, false);
+          R3.camera.aspect = host.clientWidth / host.clientHeight;
+          R3.camera.updateProjectionMatrix();
+          updateCamera();
+          R3.renderer.render(R3.scene, R3.camera);
+        }
+      }, 80);
+    }
     if (v === "plan" || v === "parking") renderSvg();
   }
 
