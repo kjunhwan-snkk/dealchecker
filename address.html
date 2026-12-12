@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="주소 요약 및 가격검토 · 실거래 분석 | 신한투자증권 김준환" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612121050" />
+<link rel="stylesheet" href="styles.css?v=202612121055" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -210,17 +210,22 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612121050"></script>
+<script src="common.js?v=202612121055"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
   var initAddr = params.get("address") || "서울특별시 서초구 잠원동 28-6";
   var initTab = params.get("tab") || "overview";
+  var initLat = parseFloat(params.get("lat"));
+  var initLng = parseFloat(params.get("lng"));
 
   var S = {
     addr: initAddr,
     tab: initTab,
-    targetLat: 37.5135, targetLng: 127.0185,
+    targetLat: (!isNaN(initLat) && initLat) ? initLat : 37.5135,
+    targetLng: (!isNaN(initLng) && initLng) ? initLng : 127.0185,
+    explicitLat: (!isNaN(initLat) && initLat) ? initLat : null,
+    explicitLng: (!isNaN(initLng) && initLng) ? initLng : null,
     targetDeal: null,
     nearbyAll: [],
     radiusM: 500,
@@ -289,8 +294,10 @@
     DC.renderNav(S.tab === "dealcheck" ? "dealcheck" : "transactions", S.addr);
 
     return new Promise(function (resolve) {
-      DC.geocode(S.addr, function (lat, lng) {
-        if (lat && lng) {
+      function finishGeo(lat, lng) {
+        if (S.explicitLat && S.explicitLng) {
+          S.targetLat = S.explicitLat; S.targetLng = S.explicitLng;
+        } else if (lat && lng) {
           S.targetLat = lat; S.targetLng = lng;
         } else {
           S.targetLat = S.targetDeal.lat; S.targetLng = S.targetDeal.lng;
@@ -305,7 +312,12 @@
           DC.geocode(item.deal.addr, function () { setTimeout(next, 60); });
         }
         next();
-      });
+      }
+      if (S.explicitLat && S.explicitLng) {
+        finishGeo(S.explicitLat, S.explicitLng);
+      } else {
+        DC.geocode(S.addr, finishGeo);
+      }
     });
   }
 
@@ -916,13 +928,16 @@
     btn.addEventListener("click", function () { switchTab(btn.getAttribute("data-tab")); });
   });
 
-  function navigateNewAddr(addr) {
+  function navigateNewAddr(addr, lat, lng) {
     addr = (addr || "").trim();
     if (!addr) return;
     S.addr = addr;
+    S.explicitLat = (lat && lng) ? lat : null;
+    S.explicitLng = (lat && lng) ? lng : null;
     S.selectedPicks = {};
     S.dcCalculated = false;
-    window.history.replaceState(null, "", "address.html?address=" + encodeURIComponent(addr) + "&tab=" + S.tab);
+    var qs = "address=" + encodeURIComponent(addr) + (S.explicitLat ? "&lat=" + S.explicitLat.toFixed(6) + "&lng=" + S.explicitLng.toFixed(6) : "") + "&tab=" + S.tab;
+    window.history.replaceState(null, "", "address.html?" + qs);
     resolveTarget().then(function () {
       if (MAP.ready) MAP.map.morph(new naver.maps.LatLng(S.targetLat, S.targetLng), 16);
       renderPanel();
@@ -1008,7 +1023,7 @@
             var bClose = document.getElementById("iw-close-here");
             var bRev = document.getElementById("iw-review-here");
             if (bClose) bClose.onclick = function () { MAP.iw.close(); };
-            if (bRev) bRev.onclick = function () { MAP.iw.close(); navigateNewAddr(cleanAddr); };
+            if (bRev) bRev.onclick = function () { MAP.iw.close(); navigateNewAddr(cleanAddr, lat, lng); };
           }, 30);
         });
       });

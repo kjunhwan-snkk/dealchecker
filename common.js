@@ -165,12 +165,73 @@
     }
   };
 
+  DC.nearestDong = function (lat, lng) {
+    var best = null, bestDist = 1e12;
+    Object.keys(DC.dongMap).forEach(function (k) {
+      var dm = DC.dongMap[k];
+      if (!dm.lat || !dm.lng) return;
+      var dist = haversine(lat, lng, dm.lat, dm.lng);
+      if (dist < bestDist) { bestDist = dist; best = dm; }
+    });
+    return best;
+  };
+
   DC.reverseGeocode = function (lat, lng, cb) {
+    function fallbackNominatim() {
+      var done2 = false;
+      var t2 = setTimeout(function () {
+        if (done2) return;
+        done2 = true;
+        var dm = DC.nearestDong(lat, lng);
+        if (dm) {
+          var sFull = SIDO_FULL[dm.sido] || dm.sido;
+          var a = sFull + " " + dm.sgName + " " + dm.name;
+          cb({ jibun: a, road: "", addr: a, approx: true });
+        } else { cb(null); }
+      }, 3500);
+      fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng) + "&accept-language=ko&addressdetails=1")
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (done2) return;
+          done2 = true; clearTimeout(t2);
+          var ad = (data && data.address) || {};
+          var sido = ad.city || ad.province || "";
+          var sgg = ad.borough || ad.city_district || ad.county || "";
+          var dong = ad.quarter || ad.neighbourhood || ad.suburb || ad.village || ad.town || "";
+          var roadName = ad.road || "";
+          var house = ad.house_number || "";
+          var jibunParts = [sido, sgg, dong].filter(Boolean);
+          var jibun = jibunParts.join(" ");
+          var road = [sido, sgg, roadName, house].filter(Boolean).join(" ");
+          if (!jibun) {
+            var dm = DC.nearestDong(lat, lng);
+            if (dm) jibun = (SIDO_FULL[dm.sido] || dm.sido) + " " + dm.sgName + " " + dm.name;
+          }
+          var addr = jibun || road;
+          if (addr) {
+            DC.setGeo(addr, lat, lng);
+            cb({ jibun: jibun, road: road, addr: addr, approx: true });
+          } else {
+            cb(null);
+          }
+        })
+        .catch(function () {
+          if (done2) return;
+          done2 = true; clearTimeout(t2);
+          var dm = DC.nearestDong(lat, lng);
+          if (dm) {
+            var sFull = SIDO_FULL[dm.sido] || dm.sido;
+            var a = sFull + " " + dm.sgName + " " + dm.name;
+            cb({ jibun: a, road: "", addr: a, approx: true });
+          } else { cb(null); }
+        });
+    }
+
     if (!window.naver || !naver.maps || !naver.maps.Service || !naver.maps.Service.reverseGeocode) {
-      cb(null); return;
+      fallbackNominatim(); return;
     }
     var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; cb(null); } }, 5000);
+    var t = setTimeout(function () { if (!done) { done = true; fallbackNominatim(); } }, 3000);
     try {
       naver.maps.Service.reverseGeocode({
         coords: new naver.maps.LatLng(lat, lng),
@@ -182,7 +243,7 @@
         if (done) return;
         done = true; clearTimeout(t);
         if (status !== naver.maps.Service.Status.OK || !resp || !resp.v2) {
-          cb(null); return;
+          fallbackNominatim(); return;
         }
         var v2 = resp.v2;
         var jibun = (v2.address && v2.address.jibunAddress) ? v2.address.jibunAddress.trim() : "";
@@ -208,11 +269,11 @@
           DC.setGeo(addr, lat, lng);
           cb({ jibun: jibun, road: road, addr: addr });
         } else {
-          cb(null);
+          fallbackNominatim();
         }
       });
     } catch (e) {
-      if (!done) { done = true; clearTimeout(t); cb(null); }
+      if (!done) { done = true; clearTimeout(t); fallbackNominatim(); }
     }
   };
 
