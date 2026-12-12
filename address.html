@@ -137,6 +137,29 @@
   .st-hrow-fill { height: 100%; background: var(--brand-blue); border-radius: 99px; }
   .st-hrow-num { width: 88px; text-align: right; flex-shrink: 0; font-weight: 700; color: var(--fc-label); }
 
+  .rep-loc-grid { display: grid; grid-template-columns: 1.12fr 1fr; gap: 12px; margin-top: 8px; }
+  .rep-loc-card {
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fff;
+  }
+  .rep-loc-card-t { font-size: 13px; font-weight: 700; color: var(--brand-navy); }
+  .rep-loc-card-s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .rep-mini-map {
+    width: 100%; height: 220px; border-radius: 8px; border: 1px solid var(--line);
+    margin-top: 8px; background: #e8f0eb; overflow: hidden;
+  }
+  .rep-land-row {
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
+    background: #fbfdfb; margin-top: 6px;
+  }
+  .rep-land-row span { display: block; font-size: 10.5px; color: var(--muted); }
+  .rep-land-row strong { display: block; font-size: 12px; font-weight: 500; color: var(--ink); margin-top: 2px; }
+  @media (max-width: 680px) {
+    .rep-loc-grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    .rep-loc-grid { grid-template-columns: 1.12fr 1fr !important; }
+  }
+
   @media (max-width: 900px) {
     html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
     .ad-shell { flex-direction: column; height: auto; }
@@ -766,7 +789,7 @@
               '<div style="font-size:11px;font-weight:700;color:var(--brand-blue)">신한투자증권 김준환 · 상업용 부동산 실거래 가격검토서</div>' +
               '<h2 style="font-size:20px;font-weight:800;color:var(--brand-navy);margin-top:2px">' + DC.esc(d.addr) + '</h2>' +
             '</div>' +
-            '<button type="button" class="dc-btn dc-btn-navy no-print" onclick="window.print()" style="padding:7px 14px;font-size:12px">PDF 저장 / 인쇄</button>' +
+            '<button type="button" class="dc-btn dc-btn-navy no-print" onclick="window.print()" style="padding:7px 14px;font-size:12px;white-space:nowrap;flex-shrink:0">PDF 저장 / 인쇄</button>' +
           '</div>' +
           (valR ?
             '<div class="rep-hero rep-avoid-break">' +
@@ -805,6 +828,28 @@
             '<tr><th>연면적</th><td class="num">' + DC.fmtArea(d.ba) + '</td><th>준공연도</th><td>' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</td></tr>' +
             '<tr><th>지역 · 관할</th><td>' + DC.esc(d.sido) + ' ' + DC.esc(d.sgName) + ' ' + DC.esc(d.dn) + '</td><th>거래방식</th><td>' + (d.dt || '-') + '</td></tr>' +
           '</table>' +
+
+          '<div class="rep-sec-title" style="margin-top:14px"><span>입지도 및 토지이용계획</span><span style="font-size:11px;font-weight:500;color:var(--muted)">네이버 지도 · 토지이음 기준</span></div>' +
+          '<div class="rep-loc-grid rep-avoid-break">' +
+            '<div class="rep-loc-card">' +
+              '<div class="rep-loc-card-t">대상지 입지도 (반경 500m)</div>' +
+              '<div class="rep-loc-card-s">' + DC.esc(d.shortAddr) + ' 중심</div>' +
+              '<div id="rep-mini-map" class="rep-mini-map"></div>' +
+              '<div style="font-size:10.5px;color:var(--muted);margin-top:6px">※ 네이버 지도 실측 좌표 · 반경 500m</div>' +
+            '</div>' +
+            '<div class="rep-loc-card">' +
+              '<div class="rep-loc-card-t">토지이용계획 (토지이음)</div>' +
+              '<div class="rep-loc-card-s">' + DC.esc(d.addr) + '</div>' +
+              '<div class="rep-land-row"><span>개별공시지가 (2026/01)</span><strong class="num">' +
+                (valR && valR.gongsiPpp > 0
+                  ? DC.fmtPpp(valR.gongsiPpp) + (d.la > 0 ? ' (계 ' + DC.fmtEokFull(valR.gongsiPpp * (d.la / DC.PY)) + ')' : '')
+                  : '토지이음 직접 조회 필요') +
+              '</strong></div>' +
+              '<div class="rep-land-row"><span>용도지역 (국토계획법)</span><strong>토지이음 정비 완료 후 자동 표시</strong></div>' +
+              '<div class="rep-land-row"><span>지목 / 대지면적</span><strong class="num">대 / ' + DC.fmtArea(d.la) + '</strong></div>' +
+              '<div class="rep-land-row"><span>토지이음(eum.go.kr)</span><strong>로그인 없이 열람 가능 (확인도면 참고)</strong></div>' +
+            '</div>' +
+          '</div>' +
 
           (valR ?
             '<div class="rep-page-break">' +
@@ -849,6 +894,21 @@
             '작성일: ' + new Date().toISOString().slice(0, 10) + ' · 신한투자증권 김준환 전문위원' +
           '</div>' +
         '</div>';
+
+      var miniEl = document.getElementById("rep-mini-map");
+      if (miniEl && typeof naver !== "undefined" && naver.maps) {
+        var rLL = new naver.maps.LatLng(S.targetLat, S.targetLng);
+        var rm = new naver.maps.Map(miniEl, { center: rLL, zoom: 15, mapDataControl: false, scaleControl: false });
+        new naver.maps.Marker({
+          position: rLL, map: rm,
+          icon: { content: '<div class="dc-target-pin"></div>', anchor: new naver.maps.Point(14, 28) }
+        });
+        new naver.maps.Circle({
+          map: rm, center: rLL, radius: 500,
+          strokeColor: "#112b23", strokeOpacity: 0.7, strokeWeight: 1.5, strokeStyle: "shortdash",
+          fillColor: "#006839", fillOpacity: 0.08
+        });
+      }
     }
   }
 
