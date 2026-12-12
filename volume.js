@@ -677,7 +677,7 @@
       ["지목", esc(S.jimok || "-")],
       ["개별공시지가", S.jiga ? n0(S.jiga) + "원/㎡" + (S.jigaYear ? " (" + S.jigaYear + ")" : "") : "-"],
       ["공시지가 기준 평가액", S.jiga ? eok(S.jiga * S.la / 10000) : "-"],
-      ["기존 건물", S.bldg ? (S.bldg.ba ? m2p(S.bldg.ba) : "-") + (S.bldg.yb ? " · " + S.bldg.yb + "년" : "") + (S.bldg.fl && S.bldg.fl !== "0/0" ? " · " + S.bldg.fl + "층" : "") : "-"]
+      ["기존 건물", S.bldg ? [S.bldg.ba ? m2p(S.bldg.ba) : null, S.bldg.yb ? S.bldg.yb + "년" : null, S.bldg.fl && S.bldg.fl !== "0/0" ? (function () { var a = S.bldg.fl.split("/"); return "지상 " + a[1] + "층·지하 " + a[0] + "층"; })() : null].filter(Boolean).join(" · ") || "-" : "-"]
     ];
     var zoneHtml = S.districts.map(function (d) {
       return '<div class="vs-zone"><em>' + n1(pyeong(d.area)) + '평</em><b>' + esc(d.name) + '</b>' +
@@ -1464,6 +1464,7 @@
   function renderBiz() {
     var B = bizCalc();
     if (!B) return;
+    var M = S.M;
     var kp = $("#vs-biz-kpis");
     kp.innerHTML =
       '<div class="vs-biz-kpi"><span>총사업비</span><strong>' + eok(B.total) + '</strong></div>' +
@@ -1472,17 +1473,17 @@
         (B.profit == null ? "—" : eok(B.profit)) + '</strong></div>';
 
     var rows = [
-      ["대상지 매입", "토지·건물 매입", B.buy, B.buy ? "-" : "미입력"],
-      ["", "매입 취득세 등", B.taxBuy, B.buy ? "매입가 × " + B.taxBuyRate + "%" : "-"],
-      ["", "매입 중개·법무", B.broker, B.buy ? "매입가 × " + B.brokerRate + "%" : "-"],
+      ["대상지 매입", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"],
+      ["", "매입 취득세 등", B.taxBuy || null, B.buy ? "매입가 × " + B.taxBuyRate + "%" : "-"],
+      ["", "매입 중개·법무", B.broker || null, B.buy ? "매입가 × " + B.brokerRate + "%" : "-"],
       ["건축비용", "건축공사비", B.buildCost, n0(B.totalP) + "평 × " + n0(B.unit) + "만원"],
-      ["", "주차설비(리프트)", B.lift, "-"],
+      ["", "주차설비(리프트)", B.lift || null, "-"],
       ["", "신축 원시취득세 등", B.newTax, "(공사비+설비) × " + B.taxNewRate + "%"],
       ["", "공사 예비비", B.reserve, "공사비 × " + S.params.biz.reserve + "%"],
-      ["금융", "대출 이자", B.interest, B.loan ? eok(B.loan) + " × " + S.params.biz.rate + "% × " + (S.params.biz.months / 12).toFixed(1) + "년" : "무차입"],
+      ["금융", "대출 이자", B.interest || null, B.loan ? eok(B.loan) + " × " + S.params.biz.rate + "% × " + (S.params.biz.months / 12).toFixed(1) + "년" : "무차입"],
       ["총사업비", "총사업비", B.total, "비용 합계"],
-      ["매각", "예상 매각대금", B.sell, B.sell ? "직접 입력" : "미입력"],
-      ["", "매각 비용", B.sellCost, B.sell ? "매각가 × " + S.params.biz.sellCost + "%" : "-"],
+      ["매각", "예상 매각대금", B.sell || null, B.sell ? "직접 입력" : "미입력"],
+      ["", "매각 비용", B.sellCost || null, B.sell ? "매각가 × " + S.params.biz.sellCost + "%" : "-"],
       ["손익", "예상 사업이익", B.profit, "세전"]
     ];
     $("#vs-biz-table").innerHTML =
