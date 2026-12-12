@@ -218,7 +218,7 @@
     DC.attachAutocomplete(input, suggest, goAddress);
 
     var top6 = DC.deals.filter(function (d) {
-      return d.sido === "서울" && d.pn && d.jb && String(d.jb).indexOf("*") === -1;
+      return d.sido === "서울" && d.pn && d.j && String(d.j).indexOf("*") === -1;
     }).slice(0, 6);
     var container = DC.$("#recent-deals");
     container.innerHTML = top6.map(function (d) {
