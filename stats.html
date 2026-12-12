@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="시장분석 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612121245" />
+<link rel="stylesheet" href="styles.css?v=202612121300" />
 <style>
   .st-wrap { max-width: 1080px; margin: 0 auto; padding: 18px 14px 60px; }
   .st-top-controls {
@@ -182,7 +182,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121245"></script>
+<script src="common.js?v=202612121300"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -210,9 +210,29 @@
     sel.value = S.sg;
   }
 
+  var histState = { loading: false, merged: false };
+  function needHistory(isCustomYrs, cut) {
+    if (histState.merged) return false;
+    if (isCustomYrs) {
+      return Object.keys(S.selectedYears).some(function (y) { return S.selectedYears[y] && Number(y) <= 2021; });
+    }
+    return Number(cut.curStart.slice(0, 4)) <= 2021;
+  }
+  function ensureHistory() {
+    if (histState.loading || histState.merged) return;
+    histState.loading = true;
+    DC.$("#st-period-lbl").textContent = "2006~2021 장기 이력 불러오는 중…";
+    DC.loadHistory().then(function (hist) {
+      if (hist && hist.length) { DC.deals = DC.deals.concat(hist); DC.historyCount = hist.length; }
+      histState.merged = true; histState.loading = false;
+      render();
+    });
+  }
+
   function render() {
     var cut = getCutoffs(S.years);
     var isCustomYrs = !!S.selectedYears;
+    if (needHistory(isCustomYrs, cut)) { ensureHistory(); return; }
     var spanYears = isCustomYrs ? Object.keys(S.selectedYears).filter(function (k) { return S.selectedYears[k]; }) : null;
     var useHist = isCustomYrs ? spanYears.some(function (y) { return Number(y) <= 2021; }) : cut.curStart.slice(0, 4) <= "2021";
     DC.$("#st-period-lbl").textContent = (isCustomYrs
@@ -439,12 +459,6 @@
   });
 
   DC.loadData().then(function () {
-    return DC.loadHistory();
-  }).then(function (hist) {
-    if (hist && hist.length) {
-      DC.deals = DC.deals.concat(hist);
-      DC.historyCount = hist.length;
-    }
     populateSgDropdown();
     render();
   });
