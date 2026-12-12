@@ -23,16 +23,17 @@
     padding: 12px 14px; flex-shrink: 0;
   }
   .tx-filter-row {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 6px;
   }
   .tx-filter-row2 {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
   }
   .tx-sel {
-    width: 100%; height: 34px; padding: 0 8px; border-radius: 8px;
+    width: 100%; height: 33px; padding: 0 5px; border-radius: 8px;
     border: 1px solid var(--line); background: var(--bg);
-    font-size: 12.5px; font-weight: 700; color: var(--ink); min-width: 0;
+    font-size: 11.5px; font-weight: 500; color: var(--ink); min-width: 0;
   }
+  @media (max-width: 420px) { .tx-sel { font-size: 11px; padding: 0 4px; } }
   .tx-summary-bar {
     padding: 10px 14px; background: var(--paper); border-bottom: 1px solid var(--line);
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -83,17 +84,15 @@
     <div class="tx-filters">
       <div class="tx-filter-row">
         <select id="f-sido" class="tx-sel" aria-label="시도 선택">
-          <option value="수도권">수도권 전체</option>
+          <option value="수도권">수도권</option>
           <option value="서울" selected>서울특별시</option>
           <option value="경기">경기도</option>
           <option value="인천">인천광역시</option>
         </select>
         <select id="f-sg" class="tx-sel" aria-label="시군구 선택">
-          <option value="all">시군구 전체</option>
+          <option value="all">시군구</option>
         </select>
         <button type="button" id="f-year-btn" class="tx-sel dc-yr-btn" aria-label="거래연도 선택">최근 1년</button>
-      </div>
-      <div class="tx-filter-row2" style="grid-template-columns:1fr 1fr 1fr">
         <select id="f-price" class="tx-sel" aria-label="금액대 선택">
           <option value="10">10억 원+</option>
           <option value="30">30억 원+</option>
@@ -101,22 +100,22 @@
           <option value="100">100억 원+</option>
           <option value="300">300억 원+</option>
         </select>
+      </div>
+      <div class="tx-filter-row2">
         <select id="f-kind" class="tx-sel" aria-label="유형 선택">
-          <option value="all">유형 전체</option>
+          <option value="all">유형</option>
           <option value="일반건물">일반건물</option>
           <option value="토지">토지</option>
         </select>
         <select id="f-area" class="tx-sel" aria-label="대지면적 선택">
-          <option value="0">대지 전체</option>
+          <option value="0">대지</option>
           <option value="50">50평+</option>
           <option value="100">100평+</option>
           <option value="200">200평+</option>
           <option value="500">500평+</option>
         </select>
-      </div>
-      <div class="tx-filter-row3" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
         <select id="f-bldg-area" class="tx-sel" aria-label="건물 규모 선택">
-          <option value="0">건물규모 전체</option>
+          <option value="0">건물규모</option>
           <option value="50">연면적 50평+</option>
           <option value="100">연면적 100평+</option>
           <option value="200">연면적 200평+</option>
@@ -125,7 +124,7 @@
           <option value="1000">연면적 1,000평+</option>
         </select>
         <select id="f-bldg-age" class="tx-sel" aria-label="건축 연도 선택">
-          <option value="all">건축연도 전체</option>
+          <option value="all">건축연도</option>
           <option value="5">5년 이내 (신축)</option>
           <option value="10">10년 이내</option>
           <option value="20">20년 이내</option>
@@ -219,7 +218,7 @@
     var list = DC.meta.sgg.filter(function (g) {
       return S.sido === "수도권" || g[2] === S.sido;
     });
-    sel.innerHTML = '<option value="all">시군구 전체</option>' +
+    sel.innerHTML = '<option value="all">시군구</option>' +
       list.map(function (g) {
         return '<option value="' + g[0] + '">' + (S.sido === "수도권" ? g[2] + " " : "") + g[1] + '</option>';
       }).join("");
