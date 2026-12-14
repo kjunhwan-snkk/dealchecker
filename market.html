@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>알이뷰 REview 로 이동</title>
+<link rel="icon" type="image/svg+xml" href="https://kjunhwan-snkk.github.io/RE-View/assets/favicon.svg" />
+<link rel="canonical" href="https://kjunhwan-snkk.github.io/RE-View/stats.html" />
+<meta http-equiv="refresh" content="0;url=https://kjunhwan-snkk.github.io/RE-View/stats.html" />
+<style>
+  html,body{height:100%}
+  body{margin:0;display:flex;align-items:center;justify-content:center;background:#eaf1ec;color:#13251e;
+        font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;text-align:center}
+  .box{padding:24px}
+  b{display:block;font-size:18px;color:#112b23;font-weight:800;letter-spacing:-.02em}
+  p{margin:8px 0 0;font-size:13px;color:#5d746a}
+  a{display:inline-block;margin-top:14px;padding:9px 16px;border-radius:8px;background:#112b23;color:#fff;
+     font-size:13px;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="box">
+  <b>알이뷰 REview로 이동합니다</b>
+  <p>주소가 <span>kjunhwan-snkk.github.io/RE-View/</span>로 변경되었습니다.</p>
+  <a id="go" href="https://kjunhwan-snkk.github.io/RE-View/stats.html">이동하기 →</a>
+</div>
+<script>
+(function () {
+  var BASE = "https://kjunhwan-snkk.github.io/RE-View";
+  var FALLBACK = "/stats.html";
+  var q = location.search || "";
+  var h = location.hash || "";
+  // 기존 주소의 파라미터(?address=·?tab= 등)를 그대로 넘긴다
+  var dest = BASE + (FALLBACK.indexOf("?") >= 0
+    ? FALLBACK + ("" === q ? "" : "&" + q.slice(1)) + h
+    : FALLBACK + q + h);
+  try { document.getElementById("go").href = dest; } catch (e) {}
+  window.location.replace(dest);
+})();
+</script>
+</body>
+</html>
